@@ -2,7 +2,7 @@
     'name',
     'show' => false,
     'maxWidth' => '2xl',
-    'backdropClass' => 'bg-gray-500 opacity-75',
+    'backdropClass' => 'bg-barvelio-dark opacity-75',
 ])
 
 @php

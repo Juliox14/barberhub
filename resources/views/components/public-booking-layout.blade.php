@@ -1,6 +1,6 @@
 @props(['barbershop', 'branding', 'title' => 'Reserva tu cita'])
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-app-name="{{ config('app.name', 'Barvel') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,6 +32,6 @@
         @endif
         {{ $slot }}
     </main>
-    <footer class="bh-public-footer">Reservas con BarberHub · Horarios de {{ $barbershop->timezone }}</footer>
+    <footer class="bh-public-footer">Reservas con {{ config('app.name', 'Barvel') }} · Horarios de {{ $barbershop->timezone }}</footer>
 </body>
 </html>

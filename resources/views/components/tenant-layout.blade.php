@@ -5,15 +5,15 @@
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-app-name="{{ config('app.name', 'Barvel') }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="theme-color" content="#111820">
+        <meta name="theme-color" content="#0C0B09">
         <link rel="manifest" href="/manifest.webmanifest">
         <link rel="apple-touch-icon" href="/icons/barberhub-180.png">
-        <title>{{ $barbershop->name }} · BarberHub</title>
+        <title>{{ $barbershop->name }} · {{ config('app.name', 'Barvel') }}</title>
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet">
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/pwa.js'])
@@ -26,10 +26,10 @@
             >
                 <div class="bh-sidebar__header flex items-center justify-between gap-4 px-3">
                     <x-ui.brand :href="route('tenant.dashboard', $barbershop)" />
-                    <button type="button" class="bh-sidebar__collapse-button hidden rounded-md p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 lg:inline-flex" x-on:click="sidebarCollapsed = ! sidebarCollapsed; localStorage.setItem('bh-sidebar-collapsed', sidebarCollapsed)" :aria-label="sidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'" :title="sidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'">
+                    <button type="button" class="bh-sidebar__collapse-button hidden rounded-md p-2 text-barvelio-subtle transition hover:bg-barvelio-surface-muted hover:text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold lg:inline-flex" x-on:click="sidebarCollapsed = ! sidebarCollapsed; localStorage.setItem('bh-sidebar-collapsed', sidebarCollapsed)" :aria-label="sidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'" :title="sidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'">
                         <svg class="h-4 w-4 transition-transform duration-300" :class="sidebarCollapsed ? 'rotate-180' : ''" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m12 4-6 6 6 6"/></svg>
                     </button>
-                    <button type="button" class="rounded-md p-2 text-slate-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 lg:hidden" x-on:click="menuOpen = false" aria-label="Cerrar menú">
+                    <button type="button" class="rounded-md p-2 text-barvelio-subtle hover:text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold lg:hidden" x-on:click="menuOpen = false" aria-label="Cerrar menú">
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg>
                     </button>
                 </div>
@@ -93,8 +93,8 @@
                     @endif
 
                     @if ($canManageMembers)
-                        <details data-report-navigation="desktop mobile" class="group mt-6 border-t border-slate-800 pt-5" @if ($activePage === 'reports') open @endif>
-                            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 [&::-webkit-details-marker]:hidden">
+                        <details data-report-navigation="desktop mobile" class="group mt-6 border-t border-barvelio-border pt-5" @if ($activePage === 'reports') open @endif>
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-barvelio-muted hover:bg-barvelio-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold [&::-webkit-details-marker]:hidden">
                                 <span class="inline-flex items-center gap-3">
                                     <img src="{{ asset('images/icons/dashboard-status.png') }}" alt="" width="20" height="20" class="h-5 w-5 shrink-0" aria-hidden="true">
                                     Reportes
@@ -122,7 +122,7 @@
 
                 @if ($showGoogleCalendarConnectionButton)
                     <nav class="mt-auto mb-4" aria-label="Integraciones de barbería">
-                        <button type="button" x-on:click="$dispatch('open-modal', 'google-calendar-connection')" aria-haspopup="dialog" aria-controls="google-calendar-connection-dialog" class="flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-slate-700 bg-[#111820] px-3 py-2 text-center text-xs font-semibold leading-4 text-slate-100 transition hover:border-slate-500 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300" :class="sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''" title="Conectar Google Calendar">
+                        <button type="button" x-on:click="$dispatch('open-modal', 'google-calendar-connection')" aria-haspopup="dialog" aria-controls="google-calendar-connection-dialog" class="flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-barvelio-border bg-barvelio-surface px-3 py-2 text-center text-xs font-semibold leading-4 text-barvelio-ivory transition hover:border-barvelio-subtle hover:bg-barvelio-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold" :class="sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''" title="Conectar Google Calendar">
                             <img src="{{ asset('images/icons/google-calendar.png') }}" alt="" width="20" height="20" class="h-5 w-5 shrink-0" aria-hidden="true">
                             <span :class="sidebarCollapsed ? 'lg:sr-only' : ''">Conectar Google<br>Calendar</span>
                         </button>
@@ -130,35 +130,35 @@
                 @endif
 
                 <x-ui.surface as="div" class="{{ $showGoogleCalendarConnectionButton ? '' : 'mt-auto' }} p-4">
-                    <p class="text-sm font-semibold text-white">{{ $barbershop->name }}</p>
-                    <p class="mt-1 text-xs text-slate-400">{{ $barbershop->timezone }}</p>
+                    <p class="text-sm font-semibold text-barvelio-ivory">{{ $barbershop->name }}</p>
+                    <p class="mt-1 text-xs text-barvelio-muted">{{ $barbershop->timezone }}</p>
                 </x-ui.surface>
             </aside>
 
             <div class="min-w-0">
                 <header class="bh-topbar sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b px-4 sm:px-6 lg:px-8">
                     <div class="flex items-center gap-3">
-                        <button type="button" class="rounded-md p-2 text-slate-300 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 lg:hidden" x-on:click="menuOpen = true" aria-label="Abrir menú">
+                        <button type="button" class="rounded-md p-2 text-barvelio-muted hover:bg-barvelio-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold lg:hidden" x-on:click="menuOpen = true" aria-label="Abrir menú">
                             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
                         </button>
                         @if ($barbershop->brand_logo_path)
-                            <img src="{{ route('tenant.branding.asset', [$barbershop, 'logo']) }}" alt="" class="h-9 w-9 shrink-0 rounded-md bg-slate-100 object-contain p-0.5">
+                            <img src="{{ route('tenant.branding.asset', [$barbershop, 'logo']) }}" alt="" class="h-9 w-9 shrink-0 rounded-md bg-barvelio-ivory object-contain p-0.5">
                         @endif
                         <div class="min-w-0">
-                            <p class="truncate text-sm font-semibold text-slate-100">{{ $barbershop->name }}</p>
-                            <p class="text-xs text-slate-400">{{ $barbershop->timezone }}</p>
+                            <p class="truncate text-sm font-semibold text-barvelio-ivory">{{ $barbershop->name }}</p>
+                            <p class="text-xs text-barvelio-muted">{{ $barbershop->timezone }}</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-3">
                         <div class="hidden text-right sm:block">
-                            <p class="text-sm font-semibold text-slate-100">{{ Auth::user()->name }}</p>
-                            <p class="text-xs text-slate-400">{{ $roleLabel }}</p>
+                            <p class="text-sm font-semibold text-barvelio-ivory">{{ Auth::user()->name }}</p>
+                            <p class="text-xs text-barvelio-muted">{{ $roleLabel }}</p>
                         </div>
                         <div class="bh-user-avatar" aria-hidden="true">{{ str(Auth::user()->name)->substr(0, 1)->upper() }}</div>
                         <x-account-settings-menu />
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
-                            <button type="submit" class="rounded-md p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300" aria-label="Cerrar sesión">
+                            <button type="submit" class="rounded-md p-2 text-barvelio-subtle transition hover:bg-barvelio-surface-muted hover:text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold" aria-label="Cerrar sesión">
                                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 17l5-5-5-5m5 5H3m8-8v-1a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-1"/></svg>
                             </button>
                         </form>

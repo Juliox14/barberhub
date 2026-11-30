@@ -37,8 +37,9 @@ class TenantBrandingPresentationTest extends TestCase
         }
     }
 
-    public function test_tenant_shell_shows_business_identity_without_replacing_barberhub_identity(): void
+    public function test_tenant_shell_shows_business_identity_alongside_the_configured_application_brand(): void
     {
+        config(['app.name' => 'Barvel']);
         Storage::fake('local');
         $barbershop = Barbershop::factory()->create(['name' => 'Barbería Aurora']);
         $owner = $this->createMember($barbershop, Membership::ROLE_OWNER);
@@ -54,7 +55,7 @@ class TenantBrandingPresentationTest extends TestCase
         $response->assertOk()
             ->assertSee('Barbería Aurora')
             ->assertSee(route('tenant.branding.asset', [$barbershop, 'logo']), false)
-            ->assertSee('BarberHub');
+            ->assertSee('Barvel');
         $this->assertStringContainsString('images/logo.png', $response->getContent());
     }
 

@@ -496,7 +496,7 @@ class CustomerInvitationTest extends TestCase
     {
         $html = Blade::render('<x-modal name="account-dialog"><p>Account dialog</p></x-modal>');
 
-        $this->assertStringContainsString('class="absolute inset-0 bg-gray-500 opacity-75"', $html);
+        $this->assertStringContainsString('class="absolute inset-0 bg-barvelio-dark opacity-75"', $html);
         $this->assertStringNotContainsString('bg-black/65', $html);
     }
 
