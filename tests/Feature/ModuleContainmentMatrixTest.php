@@ -11,6 +11,7 @@ use App\Models\BusinessHour;
 use App\Models\Customer;
 use App\Models\Membership;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use App\Support\AppointmentHistory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,7 +41,16 @@ class ModuleContainmentMatrixTest extends TestCase
                 'barber-services.edit' => 'GET',
                 'barber-services.update' => 'PUT',
             ],
-            'services' => ['services.index' => 'GET', 'services.store' => 'POST', 'services.update' => 'PUT'],
+            'services' => [
+                'services.index' => 'GET',
+                'services.store' => 'POST',
+                'services.update' => 'PUT',
+                'service-categories.store' => 'POST',
+                'service-categories.update' => 'PUT',
+                'service-categories.destroy' => 'DELETE',
+                'service-categories.move-up' => 'POST',
+                'service-categories.move-down' => 'POST',
+            ],
             'appointments' => [
                 'appointments.index' => 'GET',
                 'appointments.store' => 'POST',
@@ -154,7 +164,7 @@ class ModuleContainmentMatrixTest extends TestCase
         sort($expected);
         sort($actual);
 
-        $this->assertCount(51, $actual);
+        $this->assertCount(56, $actual);
         $this->assertSame($expected, $actual);
     }
 
@@ -190,6 +200,7 @@ class ModuleContainmentMatrixTest extends TestCase
     {
         $barber = Barber::factory()->for($shop)->create();
         $service = Service::factory()->for($shop)->create();
+        $serviceCategory = ServiceCategory::factory()->for($shop)->create();
         $customer = Customer::factory()->for($shop)->create();
         $appointment = Appointment::factory()->for($shop)->for($barber)->for($service)->for($customer)->create();
         $barberMembership = Membership::factory()->for(User::query()->findOrFail($barber->user_id))->for($shop)->create(['role' => Membership::ROLE_BARBER]);
@@ -200,6 +211,7 @@ class ModuleContainmentMatrixTest extends TestCase
             'membership' => $barberMembership,
             'barber' => $barber,
             'service' => $service,
+            'serviceCategory' => $serviceCategory,
             'customer' => $customer,
             'appointment' => $appointment,
             'appointmentEvent' => app(AppointmentHistory::class)->record(
@@ -257,7 +269,7 @@ class ModuleContainmentMatrixTest extends TestCase
     private function protectedState(): array
     {
         $state = [];
-        foreach (['users', 'barbershops', 'memberships', 'barbers', 'services', 'customers', 'appointments', 'appointment_events', 'business_hours', 'barber_availabilities', 'customer_invitations', 'push_subscriptions', 'password_reset_tokens', 'module_containments', 'security_audit_logs', 'security_alerts', 'jobs'] as $table) {
+        foreach (['users', 'barbershops', 'memberships', 'barbers', 'services', 'service_categories', 'customers', 'appointments', 'appointment_events', 'business_hours', 'barber_availabilities', 'customer_invitations', 'push_subscriptions', 'password_reset_tokens', 'module_containments', 'security_audit_logs', 'security_alerts', 'jobs'] as $table) {
             $key = $table === 'password_reset_tokens' ? 'email' : 'id';
             $state[$table] = DB::table($table)->orderBy($key)->get()->map(fn (object $row): array => (array) $row)->all();
         }

@@ -24,6 +24,7 @@ use App\Http\Controllers\TenantMembershipController;
 use App\Http\Controllers\TenantOperationalReportController;
 use App\Http\Controllers\TenantReportController;
 use App\Http\Controllers\TenantSelectorController;
+use App\Http\Controllers\TenantServiceCategoryController;
 use App\Http\Controllers\TenantServiceController;
 use App\Http\Middleware\EnsureModuleAvailable;
 use Illuminate\Support\Facades\Route;
@@ -85,6 +86,11 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::get('/services', [TenantServiceController::class, 'index'])->name('tenant.services.index');
             Route::post('/services', [TenantServiceController::class, 'store'])->name('tenant.services.store');
             Route::put('/services/{service}', [TenantServiceController::class, 'update'])->name('tenant.services.update');
+            Route::post('/services/categories', [TenantServiceCategoryController::class, 'store'])->name('tenant.service-categories.store');
+            Route::put('/services/categories/{serviceCategory}', [TenantServiceCategoryController::class, 'update'])->name('tenant.service-categories.update');
+            Route::delete('/services/categories/{serviceCategory}', [TenantServiceCategoryController::class, 'destroy'])->name('tenant.service-categories.destroy');
+            Route::post('/services/categories/{serviceCategory}/move-up', [TenantServiceCategoryController::class, 'moveUp'])->name('tenant.service-categories.move-up');
+            Route::post('/services/categories/{serviceCategory}/move-down', [TenantServiceCategoryController::class, 'moveDown'])->name('tenant.service-categories.move-down');
         });
         Route::middleware(EnsureModuleAvailable::class.':appointments')->group(function (): void {
             Route::post('/customers/{customer}/invitations', [TenantCustomerInvitationController::class, 'store'])->name('tenant.customer-invitations.store');

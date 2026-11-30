@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['barbershop_id', 'name', 'description', 'price', 'duration_minutes', 'active'])]
+#[Fillable(['barbershop_id', 'service_category_id', 'name', 'description', 'price', 'duration_minutes', 'active'])]
 class Service extends Model
 {
     /** @use HasFactory<ServiceFactory> */
@@ -30,6 +30,11 @@ class Service extends Model
     public function barbershop(): BelongsTo
     {
         return $this->belongsTo(Barbershop::class);
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ServiceCategory::class, 'service_category_id');
     }
 
     public function barbers(): BelongsToMany

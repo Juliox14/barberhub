@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Barbershop;
 use App\Models\Membership;
 use App\Models\Service;
+use App\Models\ServiceCategory;
 use App\Models\User;
 use App\Support\TableSort;
 use App\Support\TenantDashboard;
@@ -38,11 +39,16 @@ final class TenantServiceController extends Controller
         } else {
             $servicesQuery->orderBy('active', 'desc')->orderBy('name')->orderBy('services.id');
         }
-        $services = $servicesQuery->get();
+        $services = $servicesQuery->with('category')->get();
+        $serviceCategories = $barbershop->serviceCategories()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
 
         return view('tenant.services-index', [
             'barbershop' => $barbershop,
             'services' => $services,
+            'serviceCategories' => $serviceCategories,
             'sortState' => $sortState,
             'roleLabel' => TenantDashboard::roleLabel(TenantDashboard::membershipFor($user, $barbershop)),
             'canManageMembers' => true,
@@ -61,6 +67,7 @@ final class TenantServiceController extends Controller
             'price' => $validated['price'],
             'duration_minutes' => $validated['duration_minutes'],
             'active' => $validated['active'] ?? true,
+            'service_category_id' => $validated['service_category_id'] ?? null,
         ]);
 
         return redirect()
@@ -76,13 +83,19 @@ final class TenantServiceController extends Controller
 
         $validated = $request->validate($this->rules($barbershop, $service));
 
-        $service->update([
+        $serviceAttributes = [
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
             'price' => $validated['price'],
             'duration_minutes' => $validated['duration_minutes'],
             'active' => (bool) $validated['active'],
-        ]);
+        ];
+
+        if (array_key_exists('service_category_id', $validated)) {
+            $serviceAttributes['service_category_id'] = $validated['service_category_id'];
+        }
+
+        $service->update($serviceAttributes);
 
         return redirect()
             ->route('tenant.services.index', $barbershop)
@@ -126,6 +139,12 @@ final class TenantServiceController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'duration_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
             'active' => [$service === null ? 'sometimes' : 'required', 'boolean'],
+            'service_category_id' => [
+                'nullable',
+                'integer',
+                Rule::exists(ServiceCategory::class, 'id')
+                    ->where(fn ($query) => $query->where('barbershop_id', $barbershop->id)),
+            ],
         ];
     }
 }

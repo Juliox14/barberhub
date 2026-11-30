@@ -5,15 +5,57 @@
                 <h1 class="text-2xl font-bold tracking-[-0.03em] text-barvelio-ivory sm:text-3xl">Servicios de {{ $barbershop->name }}</h1>
                 <p class="mt-1 max-w-2xl text-sm leading-6 text-barvelio-subtle">Administra el catálogo, precio, duración y disponibilidad operativa de cada servicio.</p>
             </div>
-            <button
-                type="button"
-                class="inline-flex min-h-11 w-fit items-center justify-center rounded-lg bg-barvelio-gold px-4 py-2.5 text-sm font-semibold text-barvelio-dark transition hover:bg-barvelio-gold-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold"
-                data-slide-over-trigger
-                x-on:click="$dispatch('form-slide-over-open', { id: 'create-service' })"
-            >
-                Crear servicio
-            </button>
+            <div class="flex flex-wrap gap-3">
+                <a href="#service-categories" class="inline-flex min-h-11 w-fit items-center justify-center rounded-lg border border-barvelio-border px-4 py-2.5 text-sm font-semibold text-barvelio-muted transition hover:bg-barvelio-surface-muted hover:text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">Administrar categorías</a>
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 w-fit items-center justify-center rounded-lg bg-barvelio-gold px-4 py-2.5 text-sm font-semibold text-barvelio-dark transition hover:bg-barvelio-gold-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold"
+                    data-slide-over-trigger
+                    x-on:click="$dispatch('form-slide-over-open', { id: 'create-service' })"
+                >
+                    Crear servicio
+                </button>
+            </div>
         </header>
+
+        <section id="service-categories" class="space-y-5 rounded-xl border border-barvelio-border bg-barvelio-surface p-5 sm:p-6" aria-labelledby="service-categories-heading">
+            <header>
+                <h2 id="service-categories-heading" class="font-semibold text-barvelio-ivory">Administrar categorías</h2>
+                <p class="mt-1 text-sm text-barvelio-subtle">Organiza los servicios de esta barbería. Los servicios sin categoría se conservan sin cambios.</p>
+            </header>
+
+            <form method="POST" action="{{ route('tenant.service-categories.store', $barbershop) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                @csrf
+                <div class="min-w-0 flex-1">
+                    <label for="category-name" class="mb-2 block text-sm font-semibold text-barvelio-muted">Nueva categoría</label>
+                    <input id="category-name" name="name" type="text" value="{{ old('name') }}" required maxlength="255" class="block min-h-11 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold" placeholder="Ej. Cortes">
+                </div>
+                <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-barvelio-gold px-4 py-2.5 text-sm font-semibold text-barvelio-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">Crear categoría</button>
+            </form>
+
+            @if ($serviceCategories->isNotEmpty())
+                <ul class="divide-y divide-barvelio-border rounded-lg border border-barvelio-border">
+                    @foreach ($serviceCategories as $category)
+                        <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                            <form method="POST" action="{{ route('tenant.service-categories.update', [$barbershop, $category]) }}" class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                                @csrf
+                                @method('PUT')
+                                <label for="category-{{ $category->id }}" class="sr-only">Nombre de la categoría</label>
+                                <input id="category-{{ $category->id }}" name="name" type="text" value="{{ $category->name }}" required maxlength="255" class="block min-h-10 min-w-0 flex-1 rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
+                                <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-barvelio-border px-3 py-2 text-sm font-semibold text-barvelio-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">Guardar nombre</button>
+                            </form>
+                            <div class="flex flex-wrap gap-2">
+                                <form method="POST" action="{{ route('tenant.service-categories.move-up', [$barbershop, $category]) }}">@csrf<button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-barvelio-border px-3 py-2 text-sm font-semibold text-barvelio-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold" aria-label="Subir {{ $category->name }}">Subir</button></form>
+                                <form method="POST" action="{{ route('tenant.service-categories.move-down', [$barbershop, $category]) }}">@csrf<button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-barvelio-border px-3 py-2 text-sm font-semibold text-barvelio-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold" aria-label="Bajar {{ $category->name }}">Bajar</button></form>
+                                <form method="POST" action="{{ route('tenant.service-categories.destroy', [$barbershop, $category]) }}">@csrf @method('DELETE')<button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-red-900/60 px-3 py-2 text-sm font-semibold text-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400">Eliminar</button></form>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="text-sm text-barvelio-subtle">Todavía no hay categorías.</p>
+            @endif
+        </section>
 
         <section class="overflow-hidden rounded-xl border border-barvelio-border bg-barvelio-surface" aria-labelledby="services-heading">
             <header class="flex flex-col gap-2 border-b border-barvelio-border px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -40,6 +82,7 @@
                         <article class="grid gap-4 px-5 py-5 sm:px-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_8rem_8rem_8rem_auto] xl:items-center">
                             <div>
                                 <p class="font-semibold text-barvelio-ivory">{{ $service->name }}</p>
+                                <p class="text-sm text-barvelio-subtle">{{ $service->category?->name ?? 'Sin categoría' }}</p>
                                 <p class="text-sm text-barvelio-subtle xl:hidden">{{ $service->description ?: 'Sin descripción' }}</p>
                             </div>
                             <p class="hidden text-sm text-barvelio-muted xl:block">{{ $service->description ?: 'Sin descripción' }}</p>
@@ -82,6 +125,15 @@
                                 <div>
                                     <label for="duration-{{ $service->id }}" class="mb-2 block text-sm font-semibold text-barvelio-muted">Duración (minutos)</label>
                                     <input id="duration-{{ $service->id }}" name="duration_minutes" type="number" min="1" max="1440" step="1" value="{{ old('form_context') === 'service-'.$service->id ? old('duration_minutes', $service->duration_minutes) : $service->duration_minutes }}" required class="block min-h-11 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
+                                </div>
+                                <div>
+                                    <label for="service-category-{{ $service->id }}" class="mb-2 block text-sm font-semibold text-barvelio-muted">Categoría</label>
+                                    <select id="service-category-{{ $service->id }}" name="service_category_id" class="block min-h-11 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
+                                        <option value="">Sin categoría</option>
+                                        @foreach ($serviceCategories as $category)
+                                            <option value="{{ $category->id }}" @selected((string) (old('form_context') === 'service-'.$service->id ? old('service_category_id', $service->service_category_id) : $service->service_category_id) === (string) $category->id)>{{ $category->name }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                                 <div>
                                     <label for="active-{{ $service->id }}" class="mb-2 block text-sm font-semibold text-barvelio-muted">Estado</label>
@@ -127,6 +179,15 @@
                 <div>
                     <label for="duration_minutes" class="mb-2 block text-sm font-semibold text-barvelio-muted">Duración (minutos)</label>
                     <input id="duration_minutes" name="duration_minutes" type="number" min="1" max="1440" step="1" value="{{ old('form_context') === 'create-service' ? old('duration_minutes') : '' }}" required class="block min-h-11 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
+                </div>
+                <div>
+                    <label for="create-service-category" class="mb-2 block text-sm font-semibold text-barvelio-muted">Categoría</label>
+                    <select id="create-service-category" name="service_category_id" class="block min-h-11 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
+                        <option value="">Sin categoría</option>
+                        @foreach ($serviceCategories as $category)
+                            <option value="{{ $category->id }}" @selected((string) old('service_category_id') === (string) $category->id)>{{ $category->name }}</option>
+                        @endforeach
+                    </select>
                 </div>
             </form>
             <x-slot:footer>
