@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-app-name="{{ config('app.name', 'Barvel') }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="theme-color" content="#080a0d">
-        <title>BarberHub — Gestiona tu barbería</title>
+        <meta name="theme-color" content="#0C0B09">
+        <title>{{ config('app.name', 'Barvel') }} — Gestiona tu barbería</title>
         <meta name="description" content="Organiza tus citas, administra tu equipo y ofrece una mejor experiencia a tus clientes. Todo desde un solo lugar.">
 
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -16,9 +16,9 @@
 
         <header class="bh-landing__header">
             <nav class="bh-landing__nav" aria-label="Navegación principal">
-                <a class="bh-landing__brand" href="#inicio" aria-label="BarberHub, inicio">
+                <a class="bh-landing__brand" href="#inicio" aria-label="{{ config('app.name', 'Barvel') }}, inicio">
                     <img src="{{ asset('images/landing-logo.webp') }}" width="42" height="42" alt="">
-                    <span>BarberHub</span>
+                    <span>{{ config('app.name', 'Barvel') }}</span>
                 </a>
 
                 <div class="bh-landing__nav-links">
@@ -95,9 +95,9 @@
                     </div>
 
                     <div class="bh-landing__copy-stage">
-                        <p class="bh-landing__intro" data-landing-intro aria-hidden="true">BarberHub</p>
+                        <p class="bh-landing__intro" data-landing-intro aria-hidden="true">{{ config('app.name', 'Barvel') }}</p>
                         <div class="bh-landing__copy" data-landing-copy>
-                            <p class="bh-landing__eyebrow">BarberHub</p>
+                            <p class="bh-landing__eyebrow">{{ config('app.name', 'Barvel') }}</p>
                             <h1 class="bh-landing__title" id="hero-title"><span class="bh-landing__title-line">Lleva tu barbería al</span><span class="bh-landing__title-accent">siguiente nivel</span></h1>
                             <p class="bh-landing__description">Organiza tus citas, administra tu equipo y ofrece una mejor experiencia a tus clientes. Todo desde un solo lugar.</p>
                             <div class="bh-landing__hero-actions">
@@ -114,7 +114,7 @@
                                     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.5 10h13m-5-5 5 5-5 5" /></svg>
                                 </a>
                             @endguest
-                            <a class="bh-landing__button bh-landing__button--secondary" href="#funciones">Conocer BarberHub</a>
+                            <a class="bh-landing__button bh-landing__button--secondary" href="#funciones">Conocer {{ config('app.name', 'Barvel') }}</a>
                             </div>
                         </div>
                     </div>
