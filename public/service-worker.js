@@ -1,3 +1,4 @@
+// Barvel shell revision: refresh the precached offline page without changing legacy cache identity.
 const CACHE_NAME = 'barberhub-shell-v1';
 const OFFLINE_PAGE = '/offline.html';
 

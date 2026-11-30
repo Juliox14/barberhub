@@ -11,14 +11,14 @@ class ErrorPageRenderingTest extends TestCase
     #[DataProvider('nativeErrorStatuses')]
     public function test_native_error_statuses_render_branded_recovery_pages(int $status, string $title): void
     {
-        config(['app.debug' => false]);
+        config(['app.debug' => false, 'app.name' => 'Barvel']);
         app()->setLocale('es');
         Route::get('/__error/{status}', fn (int $status) => abort($status));
 
         $response = $this->get("/__error/{$status}");
 
         $response->assertStatus($status)
-            ->assertSee('BarberHub')
+            ->assertSee('Barvel')
             ->assertSee($title)
             ->assertSee('Volver al inicio');
     }
@@ -53,14 +53,14 @@ class ErrorPageRenderingTest extends TestCase
     #[DataProvider('fallbackErrorStatuses')]
     public function test_fallback_statuses_render_their_branded_error_page(int $status, string $title): void
     {
-        config(['app.debug' => false]);
+        config(['app.debug' => false, 'app.name' => 'Barvel']);
         app()->setLocale('es');
         Route::get('/__fallback-error/{status}', fn (int $status) => abort($status));
 
         $response = $this->get("/__fallback-error/{$status}");
 
         $response->assertStatus($status)
-            ->assertSee('BarberHub')
+            ->assertSee('Barvel')
             ->assertSee($title);
     }
 

@@ -19,6 +19,7 @@ class BarberPwaShellTest extends TestCase
 
     public function test_authenticated_tenant_pages_render_install_controls_and_offline_status(): void
     {
+        config(['app.name' => 'Barvel Tenant']);
         $barbershop = Barbershop::factory()->create();
         $barber = User::factory()->create();
         Membership::factory()->for($barber)->for($barbershop)->create(['role' => Membership::ROLE_BARBER]);
@@ -28,7 +29,8 @@ class BarberPwaShellTest extends TestCase
         $response->assertOk()
             ->assertSee('name="theme-color"', false)
             ->assertSee('apple-touch-icon', false)
-            ->assertSee('Agregar BarberHub a la pantalla de inicio')
+            ->assertSee('Agregar Barvel Tenant a la pantalla de inicio')
+            ->assertSee('data-app-name="Barvel Tenant"', false)
             ->assertSee('aria-live="polite"', false);
 
         $this->assertMatchesRegularExpression(
