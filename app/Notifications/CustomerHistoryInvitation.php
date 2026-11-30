@@ -23,7 +23,7 @@ class CustomerHistoryInvitation extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Tu invitación a '.$this->barbershopName.' en BarberHub')
+            ->subject('Tu invitación a '.$this->barbershopName.' en '.config('app.name'))
             ->greeting('Hola')
             ->line($this->barbershopName.' te invita a vincular tu cuenta con tu historial de citas.')
             ->line('Crea tu cuenta o inicia sesión con este correo para confirmar la vinculación. El enlace es personal, de un solo uso y vence en 48 horas.')

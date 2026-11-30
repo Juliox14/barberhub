@@ -28,7 +28,7 @@ class OwnerAccountInvitation extends Notification
         ]);
 
         return (new MailMessage)
-            ->subject('Invitación para administrar '.$this->barbershopName.' en BarberHub')
+            ->subject('Invitación para administrar '.$this->barbershopName.' en '.config('app.name'))
             ->greeting('Hola '.$notifiable->name)
             ->line('Te invitamos a administrar '.$this->barbershopName.' como persona propietaria.')
             ->line('Configura tu contraseña y verifica tu correo para activar el acceso a tu cuenta.')

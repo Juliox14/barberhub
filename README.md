@@ -1,3 +1,13 @@
+# Barvel
+
+Barvel es el nombre comercial actual del proyecto, antes Barvelio y originalmente BarberHub: el mismo proyecto SaaS multi-tenant, con su arquitectura, funcionalidades e historial. La identidad persistente de Engram continúa siendo `barberhub`.
+
+- [Contexto maestro](BARVEL_CONTEXT.md)
+- [Transición, compatibilidad y pasos manuales](docs/rebranding-barvelio.md)
+- [Continuidad de agentes](docs/agentic-handoff.md)
+
+Los recursos gráficos definitivos están pendientes de una unidad independiente. No se cambian dominio, servicios externos ni datos por motivos de marca.
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
@@ -56,7 +66,7 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-# barberhub
+## Funcionalidades del proyecto
 
 ## Customer account invitations
 
@@ -77,6 +87,6 @@ QUEUE_CONNECTION=database
 
 Generate a VAPID pair once with `Minishlink\WebPush\VAPID::createVapidKeys()` in a trusted setup environment, then keep the private key in a secret store. Do not regenerate keys on application startup or expose the private key in client code. The public key is used by the browser to subscribe; `WEBPUSH_SUBJECT` must be a `mailto:` address or an HTTPS URL.
 
-Serve the application over HTTPS; service workers and browser push require a secure context (localhost is suitable for local development). The floating install and push alerts are offered only on mobile devices; desktop and laptop browsers keep service-worker registration and the offline explanation without either prompt. Each alert can be dismissed independently for the current tab session. The push alert disappears after the server accepts registration and stays suppressed for the active account/browser session; browser permission by itself does not count as activation. On iPhone and iPad, install BarberHub from Safari using **Add to Home Screen** before enabling push.
+Serve the application over HTTPS; service workers and browser push require a secure context (localhost is suitable for local development). The floating install and push alerts are offered only on mobile devices; desktop and laptop browsers keep service-worker registration and the offline explanation without either prompt. Each alert can be dismissed independently for the current tab session. The push alert disappears after the server accepts registration and stays suppressed for the active account/browser session; browser permission by itself does not count as activation. On iPhone and iPad, install Barvel from Safari using **Add to Home Screen** before enabling push.
 
 Apply the pending database migrations with `php artisan migrate --force` (including the push-subscription and database-queue tables), then keep a queue worker running, for example `php artisan queue:work --tries=3`. A synchronous queue connection will not provide background delivery. Customer reminders also require Laravel's scheduler to run every minute (`php artisan schedule:run` from the host cron); the hourly reminder dispatch command queues due delivery, and reminders require active queue workers. Rebuild frontend assets with `npm run build` when deploying a release.

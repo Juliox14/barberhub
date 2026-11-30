@@ -1,19 +1,23 @@
-# Contexto agéntico de BarberHub
+# Contexto agéntico de Barvel
 
-Este documento permite continuar BarberHub desde otra máquina aunque Engram no esté sincronizado. Usalo como punto de entrada para configurar una laptop y reconstruir el contexto del proyecto antes de pedir cambios a un agente.
+Barvel es el nombre comercial actual del proyecto, antes Barvelio y originalmente BarberHub, el mismo proyecto. La identidad persistente de Engram sigue siendo `barberhub`. Para la transición vigente, leer [rebranding-barvelio.md](rebranding-barvelio.md).
+
+Las secciones técnicas y checkpoints de esta guía describen su estado histórico de creación; no reemplazan el contexto maestro vigente ni autorizan a volver a una arquitectura anterior.
+
+Este documento permite continuar Barvel desde otra máquina aunque Engram no esté sincronizado. Usalo como punto de entrada para configurar una laptop y reconstruir el contexto del proyecto antes de pedir cambios a un agente.
 
 ## Ruta rápida en otra máquina
 
 1. Cloná el repositorio o actualizá tu copia local.
 2. Leé primero estos archivos:
-   - `BARBERHUB_CONTEXT.md`
+   - `BARVEL_CONTEXT.md`
    - `AGENTS.md`
    - `docs/agentic-handoff.md`
    - `odd/tasks/*.md` cuando existan
 3. Pedile al agente:
 
 ```text
-Continuemos BarberHub. Antes de modificar, leé BARBERHUB_CONTEXT.md, AGENTS.md, docs/agentic-handoff.md, odd/tasks/*.md si existen, Engram si está disponible, y revisá git status.
+Continuemos Barvel (antes Barvelio y BarberHub, mismo proyecto). Antes de modificar, leé BARVEL_CONTEXT.md, AGENTS.md, docs/agentic-handoff.md, odd/tasks/*.md si existen, Engram bajo barberhub si está disponible, y revisá git status.
 ```
 
 ## Estado técnico conocido
@@ -38,7 +42,7 @@ Continuemos BarberHub. Antes de modificar, leé BARBERHUB_CONTEXT.md, AGENTS.md,
 Antes de modificar código:
 
 1. Revisar `git status --short --branch`.
-2. Leer `BARBERHUB_CONTEXT.md`.
+2. Leer `BARVEL_CONTEXT.md`.
 3. Leer `AGENTS.md`.
 4. Revisar `odd/tasks/*.md` si existen.
 5. Consultar Engram si está disponible, pero no depender de Engram como única fuente de verdad.
@@ -159,7 +163,7 @@ npm run build
 ## Prompt recomendado para nueva sesión
 
 ```text
-Continuemos BarberHub desde esta máquina. Revisá Engram si está disponible, pero usá el repo como fuente portable. Antes de modificar, leé BARBERHUB_CONTEXT.md, AGENTS.md, docs/agentic-handoff.md y odd/tasks/*.md si existen. Revisá git status y la rama activa. Mantené UI/documentación en español, nombres técnicos en inglés cuando corresponda, RBAC simple con users.role y sin Spatie salvo necesidad real. No lances subagentes background largos sin avisarme.
+Continuemos Barvel (antes Barvelio y BarberHub, mismo proyecto) desde esta máquina. Revisá Engram bajo barberhub si está disponible, pero usá el repo como fuente portable. Antes de modificar, leé BARVEL_CONTEXT.md, AGENTS.md, docs/agentic-handoff.md, docs/rebranding-barvelio.md y odd/tasks/*.md si existen. Revisá git status y la rama activa. Mantené UI/documentación en español y nombres técnicos en inglés cuando corresponda. El contexto maestro vigente prevalece sobre los checkpoints históricos de esta guía; no cambies arquitectura ni permisos durante el rebranding.
 ```
 
 ## Checklist para mover trabajo entre dispositivos

@@ -256,8 +256,34 @@ class BarberGoogleCalendarConnectionTest extends TestCase
         $this->assertArrayNotHasKey('access_token', $connection->toArray());
         $this->assertArrayNotHasKey('refresh_token', $connection->toArray());
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://www.googleapis.com/calendar/v3/calendars'
+            && $request['summary'] === 'Barvel · '.$barbershop->barbers()->firstOrFail()->display_name
             && $request['timeZone'] === 'America/Mexico_City'
             && $request->hasHeader('Authorization', 'Bearer secret-access'));
+    }
+
+    public function test_calendar_creation_failure_uses_the_configured_brand_in_its_message(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'secret-access',
+                'refresh_token' => 'secret-refresh',
+                'expires_in' => 3600,
+                'scope' => 'https://www.googleapis.com/auth/calendar.app.created',
+            ]),
+            'www.googleapis.com/calendar/v3/calendars' => Http::response([], 500),
+        ]);
+        config(['app.name' => 'Barvel']);
+        $barbershop = Barbershop::factory()->create();
+        $barberUser = $this->createBarber($barbershop);
+        $this->configureCallbackState($barbershop, $barberUser, 'calendar-failure-state');
+
+        $this->actingAs($barberUser)
+            ->get(route('tenant.google-calendar.callback', ['state' => 'calendar-failure-state', 'code' => 'private-code'], false))
+            ->assertRedirect(route('tenant.google-calendar.show', $barbershop, false))
+            ->assertSessionHas('calendar_error', 'No se pudo preparar tu calendario de Barvel. Inténtalo más tarde.');
+
+        $this->assertDatabaseCount('barber_google_calendar_connections', 0);
     }
 
     public function test_failed_initial_backfill_enqueue_keeps_connection_marker_for_scheduler_recovery(): void

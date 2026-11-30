@@ -1,6 +1,6 @@
-# BarberHub — Contexto Maestro del Proyecto
+# Barvel — Contexto Maestro del Proyecto
 
-> Este documento contiene las reglas, decisiones y contexto fundamental de BarberHub.
+> Este documento contiene las reglas, decisiones y contexto fundamental de Barvel.
 > Debe considerarse una fuente de verdad del proyecto.
 > Los agentes deben leer este documento antes de realizar cambios importantes.
 > Las decisiones aquí establecidas no deben modificarse silenciosamente.
@@ -9,7 +9,11 @@
 
 ## 1. Identidad del proyecto
 
-**Nombre:** BarberHub
+**Nombre comercial:** Barvel
+
+**Continuidad:** BarberHub y Barvelio son los nombres anteriores de este mismo proyecto. No es una aplicación ni una arquitectura nueva: se conservan funcionalidades, datos, historial y decisiones técnicas. El contexto se llamaba `BARBERHUB_CONTEXT.md` y luego `BARVELIO_CONTEXT.md`; las referencias históricas a ese nombre se conservan. El proyecto persistente de Engram sigue siendo `barberhub`.
+
+**Transición:** ver [docs/rebranding-barvelio.md](docs/rebranding-barvelio.md) para contratos heredados, activos pendientes, rollback y pasos manuales. La identidad gráfica definitiva es una unidad independiente; no generar recursos provisionales.
 
 **Tipo:** Plataforma web SaaS multi-tenant para agendas, administración de barberías y experiencia digital de sus clientes.
 
@@ -17,7 +21,7 @@
 
 El proyecto debe demostrar buenas prácticas de desarrollo, arquitectura MVC y el uso justificado del patrón Singleton, sin introducir complejidad innecesaria únicamente para cumplir requisitos académicos.
 
-**Visión del producto:** BarberHub debe poder ofrecerse a distintas barberías como un servicio. Cada negocio contará con un espacio independiente para administrar sus operaciones y ofrecer a sus clientes una experiencia de reserva y recomendaciones de cortes.
+**Visión del producto:** Barvel debe poder ofrecerse a distintas barberías como un servicio. Cada negocio contará con un espacio independiente para administrar sus operaciones y ofrecer a sus clientes una experiencia de reserva y recomendaciones de cortes.
 
 ---
 
@@ -34,7 +38,7 @@ La plataforma incluirá:
 
 El sistema debe complementar el criterio profesional del barbero, no sustituirlo.
 
-BarberHub tendrá dos ámbitos diferenciados:
+Barvel tendrá dos ámbitos diferenciados:
 1. **Administración de la plataforma:** gestión de barberías registradas y, en una fase comercial, planes y suscripciones.
 2. **Operación de cada barbería:** administración cotidiana del negocio y experiencia de sus clientes.
 
@@ -42,7 +46,7 @@ BarberHub tendrá dos ámbitos diferenciados:
 
 ## 3. Modelo SaaS y multi-tenancy
 
-BarberHub será una aplicación multi-tenant: una misma plataforma atenderá a varias barberías, cada una con datos y configuración independientes.
+Barvel será una aplicación multi-tenant: una misma plataforma atenderá a varias barberías, cada una con datos y configuración independientes.
 
 ### 3.1 Aislamiento
 
@@ -68,7 +72,7 @@ Se contempla que una cuenta pueda pertenecer a más de una barbería y tener un 
 
 Modelo conceptual inicial:
 - `users`: identidad y datos generales de autenticación.
-- `barbershops`: negocios registrados en BarberHub.
+- `barbershops`: negocios registrados en Barvel.
 - `memberships` o entidad equivalente: relación entre usuario y barbería, con rol y estado de membresía.
 
 La estructura exacta debe diseñarse y aprobarse antes de crear migraciones.
@@ -150,7 +154,7 @@ No duplicar validaciones de tenant de manera improvisada en cada vista. Centrali
 
 ## 6. Patrón Singleton
 
-BarberHub debe utilizar el patrón Singleton porque forma parte de los requisitos académicos.
+Barvel debe utilizar el patrón Singleton porque forma parte de los requisitos académicos.
 
 Sin embargo, no debe utilizarse únicamente para demostrar que se utilizó.
 
@@ -168,7 +172,7 @@ La implementación debe mantenerse sencilla y comprensible. No utilizar Singleto
 
 Los roles deben interpretarse dentro de su ámbito. Se contemplan roles de plataforma y roles asociados a una barbería.
 
-### 7.1 Superadministrador de BarberHub
+### 7.1 Superadministrador de Barvel
 
 Ámbito: plataforma completa.
 
@@ -251,7 +255,7 @@ El desarrollo será progresivo. Los módulos previstos son:
 - Membresías y roles por barbería.
 - Autorización.
 
-Se puede utilizar Laravel Breeze u otra solución compatible para acelerar la autenticación, pero roles, membresías y permisos son responsabilidad del diseño de BarberHub.
+Se puede utilizar Laravel Breeze u otra solución compatible para acelerar la autenticación, pero roles, membresías y permisos son responsabilidad del diseño de Barvel.
 
 ### 8.3 Clientes
 - Perfil e información personal necesaria.
@@ -335,7 +339,7 @@ No integrar pagos ni imponer un modelo de precios hasta que se defina el alcance
 
 ## 9. Sistema de recomendaciones
 
-Esta es una de las características diferenciadoras de BarberHub.
+Esta es una de las características diferenciadoras de Barvel.
 
 El sistema deberá recomendar estilos de corte considerando múltiples factores:
 - Forma facial estimada.
@@ -444,7 +448,7 @@ Antes de un despliegue comercial, revisar obligaciones legales y de privacidad a
 
 ## 12. Diseño e identidad visual
 
-BarberHub debe tener una identidad visual coherente y reconocible, pero la interfaz debe adaptarse a las tareas de cada usuario.
+Barvel debe tener una identidad visual coherente y reconocible, pero la interfaz debe adaptarse a las tareas de cada usuario.
 
 Principios:
 - Priorizar claridad, accesibilidad y facilidad de uso.
@@ -540,7 +544,7 @@ Antes de realizar cambios importantes:
 ## 17. Reglas para agentes
 
 Antes de modificar código:
-1. Leer `BARBERHUB_CONTEXT.md`.
+1. Leer `BARVEL_CONTEXT.md`.
 2. Revisar el estado actual del repositorio.
 3. Revisar las decisiones relevantes almacenadas en Engram.
 4. Comprender el objetivo y el alcance de la tarea.
@@ -573,6 +577,8 @@ Los agentes deben proponer cambios al documento maestro, no modificarlo automát
 ---
 
 ## 18. Engram
+
+Conservar la identidad persistente del proyecto `barberhub`, también desde worktrees. Barvel es su nombre comercial actual, no otro proyecto de memoria. No eliminar observaciones previas ni inicializar otra identidad. Verificar la resolución del directorio Git común antes de abrir nuevas sesiones.
 
 Engram será utilizado como memoria persistente del proyecto.
 
@@ -712,7 +718,7 @@ Los agentes deben señalar cuáles de estas decisiones bloquean la tarea actual 
 
 ## Regla fundamental
 
-**BarberHub debe ser un proyecto sencillo, funcional, seguro, explicable y mantenible antes de intentar hacerlo sofisticado.**
+**Barvel debe ser un proyecto sencillo, funcional, seguro, explicable y mantenible antes de intentar hacerlo sofisticado.**
 
 Debe poder servir a varias barberías sin mezclar sus datos y ofrecer una experiencia clara a cada tipo de usuario.
 

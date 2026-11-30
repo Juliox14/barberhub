@@ -223,7 +223,7 @@ class GoogleCalendarAppointmentSyncTest extends TestCase
 
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && $request['summary'] === 'Corte clásico · Barbero principal · Cliente de prueba'
-            && $request['description'] === "Cita de BarberHub\nCliente: Cliente de prueba"
+            && $request['description'] === "Cita de Barvel\nCliente: Cliente de prueba"
             && $request['location'] === '123 Main Street, Ciudad de México, CDMX'
             && $request['start']['dateTime'] === '2026-10-05T10:00:00-06:00'
             && $request['start']['timeZone'] === 'America/Mexico_City'
@@ -294,7 +294,7 @@ class GoogleCalendarAppointmentSyncTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT'
             && $request['id'] === str_repeat('a', 32)
             && str_contains($request['summary'], 'Cliente actualizado')
-            && $request['description'] === "Cita de BarberHub\nCliente: Cliente actualizado"
+            && $request['description'] === "Cita de Barvel\nCliente: Cliente actualizado"
             && $request['location'] === '45 Avenida Central, Guadalajara, Jalisco');
         $this->assertSame(str_repeat('a', 32), $mapping->fresh()->google_event_id);
     }
@@ -314,7 +314,7 @@ class GoogleCalendarAppointmentSyncTest extends TestCase
 
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && $request['start']['dateTime'] === '2026-10-05T11:00:00-06:00'
-            && $request['description'] === 'Cita de BarberHub'
+            && $request['description'] === 'Cita de Barvel'
             && $request['location'] === '');
         Http::assertNotSent(fn (Request $request): bool => $request->method() === 'DELETE');
         $this->assertSame('synced', $mapping->fresh()->sync_status);
