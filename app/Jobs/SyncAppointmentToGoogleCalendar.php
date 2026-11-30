@@ -272,7 +272,7 @@ final class SyncAppointmentToGoogleCalendar implements ShouldQueue
 
         $customerName = trim((string) $appointment->customer?->name);
         $summary = $appointment->service->name.' · '.$appointment->barber->display_name;
-        $description = 'Cita de BarberHub';
+        $description = 'Cita de '.config('app.name');
 
         if ($customerName !== '') {
             $summary .= ' · '.$customerName;

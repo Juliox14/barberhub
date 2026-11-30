@@ -74,7 +74,7 @@
         x-transition:leave="transform transition ease-in duration-150"
         x-transition:leave-start="translate-x-0"
         x-transition:leave-end="translate-x-full"
-        class="fixed inset-y-0 right-0 z-[51] flex h-screen h-dvh w-full flex-col border-l border-slate-700 bg-[#0d1217] shadow-2xl shadow-black/30 sm:max-w-xl"
+        class="fixed inset-y-0 right-0 z-[51] flex h-screen h-dvh w-full flex-col border-l border-barvelio-border bg-barvelio-surface shadow-2xl shadow-black/30 sm:max-w-xl"
         role="dialog"
         aria-modal="true"
         aria-labelledby="{{ $id }}-title"
@@ -82,16 +82,16 @@
         tabindex="-1"
         x-on:keydown="trapFocus($event)"
     >
-        <header class="flex shrink-0 items-start justify-between gap-4 border-b border-slate-800 px-5 py-5 sm:px-7">
+        <header class="flex shrink-0 items-start justify-between gap-4 border-b border-barvelio-border px-5 py-5 sm:px-7">
             <div class="min-w-0">
                 <h2 id="{{ $id }}-title" class="text-xl font-bold text-white">{{ $title }}</h2>
                 @if ($description)
-                    <p id="{{ $id }}-description" class="mt-1 text-sm leading-6 text-slate-400">{{ $description }}</p>
+                    <p id="{{ $id }}-description" class="mt-1 text-sm leading-6 text-barvelio-muted">{{ $description }}</p>
                 @endif
             </div>
             <button
                 type="button"
-                class="shrink-0 rounded-md p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                class="shrink-0 rounded-md p-2 text-barvelio-subtle transition hover:bg-barvelio-surface-muted hover:text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold"
                 aria-label="Cerrar panel"
                 x-on:click="hidePanel()"
             >
@@ -104,7 +104,7 @@
         </div>
 
         @isset($footer)
-            <footer class="flex shrink-0 flex-col-reverse gap-3 border-t border-slate-800 bg-[#0d1217] px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
+            <footer class="flex shrink-0 flex-col-reverse gap-3 border-t border-barvelio-border bg-barvelio-surface px-5 py-4 sm:flex-row sm:justify-end sm:px-7">
                 {{ $footer }}
             </footer>
         @endisset

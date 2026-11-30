@@ -4,7 +4,7 @@
     <div class="mx-auto max-w-7xl space-y-6">
         <header class="space-y-2">
             <h1 class="text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">{{ $title }}</h1>
-            <p class="max-w-3xl text-sm leading-6 text-slate-400">{{ $description }}</p>
+            <p class="max-w-3xl text-sm leading-6 text-barvelio-muted">{{ $description }}</p>
         </header>
         {{ $slot }}
     </div>

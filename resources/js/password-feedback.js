@@ -33,8 +33,8 @@ export function initializePasswordFeedback(document) {
 
         form.dataset.passwordFeedbackInitialized = 'true';
         const isLight = root.dataset.tone === 'light';
-        const neutralTextClass = isLight ? 'text-gray-500' : 'text-slate-300';
-        const pendingTextClass = isLight ? 'text-gray-500' : 'text-slate-400';
+        const neutralTextClass = isLight ? 'text-stone-700' : 'text-barvelio-muted';
+        const pendingTextClass = isLight ? 'text-stone-700' : 'text-barvelio-muted';
         const fulfilledTextClass = isLight ? 'text-emerald-700' : 'text-emerald-300';
         const mismatchTextClass = isLight ? 'text-rose-700' : 'text-rose-300';
         const status = document.createElement('p');

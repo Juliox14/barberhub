@@ -1,4 +1,6 @@
-# BarberHub Frontend Continuation Handoff
+# Barvel Frontend Continuation Handoff
+
+Barvel (formerly Barvelio and BarberHub) is the same application, architecture and history. Keep Engram project `barberhub`. This dated handoff retains its historical checkpoint; use `BARVEL_CONTEXT.md` and `docs/rebranding-barvelio.md` for current identity and transition constraints. The cinematic landing is paused on its own branch, not part of this main-based rebrand.
 
 Last updated: 2026-10-10
 
@@ -14,7 +16,7 @@ Last updated: 2026-10-10
 
 Read these before editing:
 
-1. `BARBERHUB_CONTEXT.md` — product boundaries, multi-tenant security rules, roles, and future modules.
+1. `BARVEL_CONTEXT.md` — product boundaries, multi-tenant security rules, roles, and future modules.
 2. `routes/web.php` — current browser entry points and route naming.
 3. `app/Http/Middleware/EnsureTenantMembership.php` — tenant access boundary.
 4. `app/Support/AppointmentScheduler.php` — appointment domain constraints.

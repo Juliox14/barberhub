@@ -33,10 +33,10 @@
         this.$refs.empty.hidden = matchingCount > 0;
     }
 }" x-init="filterOptions()">
-    <label for="{{ $id }}" class="block text-sm font-semibold text-slate-100">Zona horaria</label>
-    <input id="{{ $id }}-search" type="search" x-cloak x-model="query" x-on:input="filterOptions()" autocomplete="off" aria-label="Buscar zona horaria" placeholder="Buscar país o ciudad…" class="mt-2 block w-full rounded-lg border border-slate-700 bg-[#0b1015] px-4 py-3 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-amber-300 focus:ring-2 focus:ring-amber-300/20" />
-    <p x-ref="empty" hidden class="mt-2 text-xs text-slate-400" role="status">No hay zonas que coincidan con la búsqueda. La zona seleccionada se conserva.</p>
-    <select id="{{ $id }}" name="timezone" x-ref="select" required class="mt-2 block w-full rounded-lg border border-slate-700 bg-[#0b1015] px-4 py-3 text-sm text-white outline-none transition focus:border-amber-300 focus:ring-2 focus:ring-amber-300/20">
+    <label for="{{ $id }}" class="block text-sm font-semibold text-barvelio-ivory">Zona horaria</label>
+    <input id="{{ $id }}-search" type="search" x-cloak x-model="query" x-on:input="filterOptions()" autocomplete="off" aria-label="Buscar zona horaria" placeholder="Buscar país o ciudad…" class="mt-2 block w-full rounded-lg border border-barvelio-border bg-barvelio-dark px-4 py-3 text-sm text-barvelio-ivory placeholder:text-barvelio-subtle outline-none transition focus:border-barvelio-gold focus:ring-2 focus:ring-barvelio-gold/20" />
+    <p x-ref="empty" hidden class="mt-2 text-xs text-barvelio-muted" role="status">No hay zonas que coincidan con la búsqueda. La zona seleccionada se conserva.</p>
+    <select id="{{ $id }}" name="timezone" x-ref="select" required class="mt-2 block w-full rounded-lg border border-barvelio-border bg-barvelio-dark px-4 py-3 text-sm text-barvelio-ivory outline-none transition focus:border-barvelio-gold focus:ring-2 focus:ring-barvelio-gold/20">
         @if ($isLegacyValue)
             <option value="{{ $selected }}" selected disabled>{{ $selected }} (fuera de la lista regional)</option>
         @endif
@@ -48,5 +48,5 @@
             </optgroup>
         @endforeach
     </select>
-    <p class="mt-2 text-xs leading-5 text-slate-500">Busca y selecciona una zona horaria de Latinoamérica. {{ $legacyHint ?? '' }} @if ($isLegacyValue) Elige una zona de la lista para actualizar este registro. @endif</p>
+    <p class="mt-2 text-xs leading-5 text-barvelio-subtle">Busca y selecciona una zona horaria de Latinoamérica. {{ $legacyHint ?? '' }} @if ($isLegacyValue) Elige una zona de la lista para actualizar este registro. @endif</p>
 </div>

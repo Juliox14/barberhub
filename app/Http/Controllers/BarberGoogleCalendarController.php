@@ -140,14 +140,14 @@ final class BarberGoogleCalendarController extends Controller
         if (! is_string($calendarId) || $calendarId === '' || ! $googleCalendar->canAccessCalendar($accessToken, $calendarId)) {
             $calendarId = $googleCalendar->createCalendar(
                 $accessToken,
-                'BarberHub · '.$barber->display_name,
+                config('app.name').' · '.$barber->display_name,
                 $barbershop->timezone,
             );
         }
 
         if (! is_string($calendarId) || $calendarId === '') {
             return redirect()->route('tenant.google-calendar.show', $barbershop)
-                ->with('calendar_error', 'No se pudo preparar tu calendario de BarberHub. Inténtalo más tarde.');
+                ->with('calendar_error', 'No se pudo preparar tu calendario de '.config('app.name').'. Inténtalo más tarde.');
         }
 
         if (! TenantDashboard::canUseTenantDashboard($user, $barbershop)) {

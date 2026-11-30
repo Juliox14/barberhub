@@ -32,7 +32,7 @@ class SecurityIncidentAlert extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Alerta de seguridad · BarberHub')
+            ->subject('Alerta de seguridad · '.config('app.name'))
             ->greeting('Aviso al responsable de seguridad')
             ->line(self::TITLES[$this->event])
             ->line($this->context)

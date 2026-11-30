@@ -5,6 +5,7 @@ const userAgent = window.navigator.userAgent;
 const isIOS = /iphone|ipad|ipod/i.test(userAgent) || (/macintosh/i.test(userAgent) && window.navigator.maxTouchPoints > 1);
 const isMobileDevice = /android|iphone|ipad|ipod/i.test(userAgent) || isIOS;
 const controls = document.querySelector('[data-pwa-controls]');
+const applicationName = document.documentElement?.dataset?.appName ?? 'Barvel';
 const installAlert = document.querySelector('[data-pwa-install-alert]');
 const pushAlert = document.querySelector('[data-push-alert]');
 const installButton = document.querySelector('[data-pwa-install]');
@@ -109,9 +110,9 @@ if (pushControls && pushButton && isMobileDevice && controls?.dataset.pushSubscr
 
     if (isIOS && !isStandalone) {
         iosPushInstructions?.classList.remove('hidden');
-        setPushStatus('Instala BarberHub en la pantalla de inicio para activar notificaciones en iPhone o iPad.');
+        setPushStatus(`Instala ${applicationName} en la pantalla de inicio para activar notificaciones en iPhone o iPad.`);
     } else if (!supportsPush) {
-        setPushStatus('Este navegador no admite notificaciones push. Puedes seguir usando BarberHub.');
+        setPushStatus(`Este navegador no admite notificaciones push. Puedes seguir usando ${applicationName}.`);
     } else if (Notification.permission === 'denied') {
         setPushStatus('Las notificaciones están bloqueadas en el navegador. Permítelas en sus ajustes para activarlas.');
     } else if (!publicKey) {
@@ -197,7 +198,7 @@ if (isMobileDevice && !isStandalone) {
             try {
                 await installPrompt.prompt();
             } catch {
-                // A failed or dismissed prompt must not affect BarberHub.
+                // A failed or dismissed prompt must not affect the application.
             } finally {
                 installPrompt = null;
                 hideAlert(installAlert);

@@ -1,4 +1,5 @@
 const root = document.querySelector('[data-customer-reminders]');
+const applicationName = document.documentElement?.dataset?.appName ?? 'Barvel';
 
 if (root) {
     const enableButton = root.querySelector('[data-reminder-enable]');
@@ -52,7 +53,7 @@ if (root) {
     enableButton?.addEventListener('click', async () => {
         if (!supported || (ios && !standalone)) {
             setStatus(ios && !standalone
-                ? 'En iPhone o iPad, instala BarberHub en la pantalla de inicio para activar notificaciones.'
+                ? `En iPhone o iPad, instala ${applicationName} en la pantalla de inicio para activar notificaciones.`
                 : 'Este navegador no admite notificaciones push o no usa una conexión HTTPS.');
             return;
         }
@@ -123,7 +124,7 @@ if (root) {
     if (!supported) {
         setStatus('Este navegador no admite notificaciones push o no usa una conexión HTTPS.');
     } else if (ios && !standalone) {
-        setStatus('En iPhone o iPad, instala BarberHub en la pantalla de inicio para activar notificaciones.');
+        setStatus(`En iPhone o iPad, instala ${applicationName} en la pantalla de inicio para activar notificaciones.`);
     } else if (!publicKey) {
         setStatus('Las notificaciones todavía no están configuradas para esta barbería.');
     }

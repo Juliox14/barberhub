@@ -50,7 +50,7 @@ class PasswordFeedbackTest extends TestCase
         $account = User::factory()->create();
         $this->actingAs($account);
         $this->assertPasswordFeedbackForm($this->get(route('password.renew')));
-        $this->assertPasswordFeedbackForm($this->get('/profile'), 'light');
+        $this->assertPasswordFeedbackForm($this->get('/profile'));
     }
 
     public function test_login_and_current_password_forms_do_not_show_new_password_feedback(): void
