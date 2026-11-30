@@ -2,6 +2,78 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { requestVerification, createAvailabilityLoader, initializePublicBooking } from '../../resources/js/public-booking.js';
 
+test('professional changes render category groups safely and keep uncategorized services last', async () => {
+    const element = (properties = {}) => ({
+        children: [], listeners: {}, dataset: {}, hidden: false, disabled: false, textContent: '', value: '',
+        append(...children) { this.children.push(...children); },
+        replaceChildren(...children) { this.children = children; },
+        addEventListener(name, listener) { this.listeners[name] = listener; },
+        setAttribute(name, value) { this[name] = value; },
+        querySelector() { return null; },
+        ...properties,
+    });
+    const professional = element({ value: '8', name: 'barber_id' });
+    const serviceList = element();
+    const serviceFieldset = element();
+    const serviceStatus = element();
+    const dateField = element({ value: '2026-10-05', min: '2026-10-05', max: '2026-10-10' });
+    const slotList = element();
+    const slotStatus = element();
+    const selectedSlot = element();
+    const serviceInput = element();
+    const submit = element();
+    const form = element({
+        dataset: { emailVerified: 'true', availabilityReady: 'false' },
+        querySelector: (selector) => ({ '[name="service_id"]': serviceInput, '[data-slot-submit]': submit })[selector] ?? null,
+    });
+    const filters = element({
+        dataset: { bookingUrl: '/booking', availabilityUrl: '/availability' },
+        reportValidity: () => true,
+        querySelector: (selector) => ({
+            '[name="barber_id"]': professional, '[name="date"]': dateField,
+            '[data-service-list]': serviceList, '[data-service-fieldset]': serviceFieldset,
+            '[data-service-status]': serviceStatus, '[data-step-panel="2"]': element(),
+            '[data-step-panel="3"]': element(), '[data-date-options]': null,
+            '[data-date-picker]': null, '[data-calendar-grid]': null,
+            '[data-calendar-status]': null, '[data-slot-fieldset]': element(),
+            '[name="service_id"]:checked': null,
+        })[selector] ?? null,
+    });
+    const nodes = {
+        '[data-availability]': filters, '[data-public-booking]': form,
+        '[data-slot-list]': slotList, '[data-slot-status]': slotStatus,
+        '[data-selected-slot]': selectedSlot,
+    };
+    const document = {
+        querySelector: (selector) => nodes[selector] ?? null,
+        querySelectorAll: (selector) => nodes[selector] ? [nodes[selector]] : [],
+        createElement: (tagName) => element({ tagName }),
+    };
+    const services = [
+        { id: 11, name: 'Corte', description: '<script>bad()</script>', price: '200.00', duration_minutes: 30, category_id: 4, category_name: '<img src=x onerror=bad()>' },
+        { id: 12, name: 'Barba', description: null, price: '100.00', duration_minutes: 20, category_id: 4, category_name: '<img src=x onerror=bad()>' },
+        { id: 13, name: 'Extra', description: null, price: '50.00', duration_minutes: 10, category_id: null, category_name: null },
+    ];
+    let requestedUrl;
+    initializePublicBooking(document, async (url) => {
+        requestedUrl = url;
+        return { ok: true, json: async () => ({ services }) };
+    });
+
+    await professional.listeners.change();
+
+    assert.equal(new URL(requestedUrl, 'http://localhost').searchParams.get('barber_id'), '8');
+    assert.deepEqual(serviceList.children.map((node) => node.tagName === 'h3' ? node.textContent : node.children[1].children[0].textContent), [
+        '<img src=x onerror=bad()>', 'Corte', 'Barba', 'Otros servicios', 'Extra',
+    ]);
+    assert.equal(serviceList.children[1].children[0].name, 'service_id');
+    assert.equal(serviceList.children[1].children[0].value, '11');
+    assert.equal(serviceFieldset.disabled, false);
+    assert.equal(serviceStatus.hidden, true);
+    assert.equal(serviceInput.value, '');
+    assert.equal(submit.disabled, true);
+});
+
 test('verification sends JSON with CSRF and same-origin credentials', async () => {
     let received;
     const result = await requestVerification('/verify', { email: 'guest@example.com', code: '123456' }, 'csrf', async (url, options) => {
@@ -431,14 +503,14 @@ test('changing professional refreshes offered services without submitting or ret
         dataset: { availabilityUrl: '/availability', bookingUrl: '/booking' },
         querySelector(selector) {
             return ({ '[name="barber_id"]': barber, '[name="date"]': date,
-                '[name="service_id"]:checked': serviceList.children.map((label) => label.children[0]).find((service) => service.checked),
-                '[name="service_id"]': serviceList.children[0]?.children[0], '[data-service-list]': serviceList,
+                '[name="service_id"]:checked': serviceList.children.filter((label) => label.children[0]?.name === 'service_id').map((label) => label.children[0]).find((service) => service.checked),
+                '[name="service_id"]': serviceList.children.find((label) => label.children[0]?.name === 'service_id')?.children[0], '[data-service-list]': serviceList,
                 '[data-service-fieldset]': serviceFieldset, '[data-service-status]': serviceStatus,
                 '[data-step-panel="2"]': servicePanel, '[data-step-panel="3"]': slotPanel,
                 '[data-date-options]': element({ hidden: true }), '[data-date-picker]': element({ open: true }),
                 '[data-slot-fieldset]': element() })[selector] ?? null;
         },
-        querySelectorAll(selector) { return selector === '[name="service_id"]' ? serviceList.children : []; },
+        querySelectorAll(selector) { return selector === '[name="service_id"]' ? serviceList.children.filter((label) => label.children[0]?.name === 'service_id').map((label) => label.children[0]) : []; },
         submit() { nativeSubmits++; },
         reportValidity: () => true,
     });
@@ -480,9 +552,10 @@ test('changing professional refreshes offered services without submitting or ret
     assert.equal(date.value, date.min);
     assert.equal(slots.children.length, 0);
     assert.equal(selected.textContent, 'Selecciona un horario para ver tu elección.');
-    assert.equal(serviceList.children.length, 1);
-    assert.equal(serviceList.children[0].children[0].value, '4');
-    const offeredService = serviceList.children[0].children[0];
+    assert.equal(serviceList.children.length, 2);
+    assert.equal(serviceList.children[0].textContent, 'Otros servicios');
+    assert.equal(serviceList.children[1].children[0].value, '4');
+    const offeredService = serviceList.children[1].children[0];
     assert.equal(offeredService.dataset.serviceName, 'Barba');
     assert.doesNotMatch(status.textContent, /Sin preferencia/);
 
@@ -504,12 +577,12 @@ test('changing professional refreshes offered services without submitting or ret
     await barber.listeners.change({ target: barber });
     assert.equal(obsoleteRequest.options.signal.aborted, true);
     assert.equal(new URL(requests.at(-1).url, 'http://localhost').searchParams.get('barber_id'), '14');
-    assert.equal(serviceList.children[0].children[0].value, '9');
+    assert.equal(serviceList.children[1].children[0].value, '9');
     resolveObsoleteServices({ ok: true, json: async () => ({ services: [
         { id: 8, name: 'Obsoleto', description: null, price: '1.00', duration_minutes: 10 },
     ] }) });
     await obsoleteServiceRequest;
-    assert.equal(serviceList.children[0].children[0].value, '9');
+    assert.equal(serviceList.children[1].children[0].value, '9');
     assert.equal(serviceField.value, '');
     assert.equal(slots.children.length, 0);
     assert.equal(date.value, date.min);

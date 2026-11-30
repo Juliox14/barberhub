@@ -42,12 +42,15 @@
                     <fieldset data-service-fieldset @disabled($barberId === null)>
                         <legend class="sr-only">Servicios disponibles</legend>
                         <div data-service-list>
-                            @foreach ($services as $item)
-                                <label class="bh-public-choice bh-public-service">
-                                    <input type="radio" name="service_id" value="{{ $item->id }}" data-service-name="{{ $item->name }}" data-service-price="{{ $item->price }}" data-service-duration="{{ $item->duration_minutes }}" @checked($service?->id === $item->id) required>
-                                    <span class="bh-public-service__details"><strong>{{ $item->name }}</strong>@if ($item->description)<small>{{ $item->description }}</small>@endif<small>{{ $item->duration_minutes }} min</small></span>
-                                    <span class="bh-public-service__price">{{ $item->price }}</span>
-                                </label>
+                            @foreach ($serviceGroups as $group)
+                                <h3>{{ $group['name'] }}</h3>
+                                @foreach ($group['services'] as $item)
+                                    <label class="bh-public-choice bh-public-service">
+                                        <input type="radio" name="service_id" value="{{ $item->id }}" data-service-name="{{ $item->name }}" data-service-price="{{ $item->price }}" data-service-duration="{{ $item->duration_minutes }}" @checked($service?->id === $item->id) required>
+                                        <span class="bh-public-service__details"><strong>{{ $item->name }}</strong>@if ($item->description)<small>{{ $item->description }}</small>@endif<small>{{ $item->duration_minutes }} min</small></span>
+                                        <span class="bh-public-service__price">{{ $item->price }}</span>
+                                    </label>
+                                @endforeach
                             @endforeach
                         </div>
                         <p data-service-status role="status" @if ($barberId !== null && $services->isNotEmpty()) hidden @endif>{{ $barberId !== null ? 'Este profesional aún no tiene servicios asignados.' : 'Selecciona un profesional para ver sus servicios.' }}</p>

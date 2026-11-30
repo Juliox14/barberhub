@@ -14,6 +14,7 @@ use App\Support\GuestCustomerResolver;
 use App\Support\ModuleContainment;
 use App\Support\PublicBookingAvailability;
 use App\Support\PublicBookingManagement;
+use App\Support\PublicBookingServiceGroups;
 use App\Support\TenantBranding;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -29,7 +30,7 @@ use Throwable;
 
 final class PublicBookingController extends Controller
 {
-    public function create(Request $request, Barbershop $barbershop, PublicBookingAvailability $availability): Response|JsonResponse
+    public function create(Request $request, Barbershop $barbershop, PublicBookingAvailability $availability, PublicBookingServiceGroups $serviceGroups): Response|JsonResponse
     {
         $this->ensureAvailable($barbershop);
         $validated = $request->validate([
@@ -48,26 +49,33 @@ final class PublicBookingController extends Controller
             : $barbershop->services()
                 ->where('active', true)
                 ->whereHas('barbers', fn ($query) => $query->whereKey($barberId))
+                ->with('category')
                 ->orderBy('name')
+                ->orderBy('id')
                 ->get();
+        $groups = $serviceGroups->group($services);
         $service = isset($validated['service_id']) ? $services->firstWhere('id', $validated['service_id']) : null;
         abort_if(isset($validated['service_id']) && $service === null, 404);
 
         if ($request->expectsJson()) {
+            $orderedServices = collect($groups)->flatMap(fn (array $group) => $group['services'])->values();
+
             return response()->json([
-                'services' => $services->map(fn ($service): array => [
+                'services' => $orderedServices->map(fn ($service): array => [
                     'id' => $service->id,
                     'name' => $service->name,
                     'description' => $service->description,
                     'price' => $service->price,
                     'duration_minutes' => $service->duration_minutes,
+                    'category_id' => $service->service_category_id,
+                    'category_name' => $service->category?->name,
                 ])->values(),
             ])->header('Cache-Control', 'no-store, private');
         }
 
         return response()->view('public.booking', [
             'barbershop' => $barbershop, 'branding' => TenantBranding::resolve($barbershop),
-            'services' => $services, 'barbers' => $barbers, 'service' => $service, 'barberId' => $barberId,
+            'services' => $services, 'serviceGroups' => $groups, 'barbers' => $barbers, 'service' => $service, 'barberId' => $barberId,
             'date' => $date, 'today' => $today->format('Y-m-d'), 'lastDate' => $today->addDays(90)->format('Y-m-d'),
             'slots' => $service ? $availability->slots($barbershop, $service, $date, $barberId) : [],
             'verifiedAccount' => $request->user()?->email_verified_at !== null,

@@ -398,35 +398,55 @@ function initializeAvailability(document, fetchImplementation) {
                 const result = await response.json();
                 if (!Array.isArray(result.services)) throw new Error('La respuesta de servicios no es válida. Intenta nuevamente.');
                 if (current !== servicesRevision) return;
+                const groups = [];
+                const groupsByCategory = new Map();
                 result.services.forEach((service) => {
-                    const label = document.createElement('label');
-                    label.className = 'bh-public-choice bh-public-service';
-                    const input = document.createElement('input');
-                    input.type = 'radio';
-                    input.name = 'service_id';
-                    input.value = String(service.id);
-                    input.required = true;
-                    input.dataset.serviceName = service.name;
-                    input.dataset.servicePrice = service.price;
-                    input.dataset.serviceDuration = String(service.duration_minutes);
-                    const details = document.createElement('span');
-                    details.className = 'bh-public-service__details';
-                    const name = document.createElement('strong');
-                    name.textContent = service.name;
-                    details.append(name);
-                    if (service.description) {
-                        const description = document.createElement('small');
-                        description.textContent = service.description;
-                        details.append(description);
+                    const categoryKey = service.category_id == null ? 'uncategorized' : String(service.category_id);
+                    let group = groupsByCategory.get(categoryKey);
+                    if (!group) {
+                        group = {
+                            name: service.category_id == null ? 'Otros servicios' : (service.category_name ?? ''),
+                            services: [],
+                        };
+                        groupsByCategory.set(categoryKey, group);
+                        groups.push(group);
                     }
-                    const duration = document.createElement('small');
-                    duration.textContent = `${service.duration_minutes} min`;
-                    details.append(duration);
-                    const price = document.createElement('span');
-                    price.className = 'bh-public-service__price';
-                    price.textContent = service.price;
-                    label.append(input, details, price);
-                    serviceList.append(label);
+                    group.services.push(service);
+                });
+                groups.forEach((group) => {
+                    const heading = document.createElement('h3');
+                    heading.textContent = group.name;
+                    serviceList.append(heading);
+                    group.services.forEach((service) => {
+                        const label = document.createElement('label');
+                        label.className = 'bh-public-choice bh-public-service';
+                        const input = document.createElement('input');
+                        input.type = 'radio';
+                        input.name = 'service_id';
+                        input.value = String(service.id);
+                        input.required = true;
+                        input.dataset.serviceName = service.name;
+                        input.dataset.servicePrice = service.price;
+                        input.dataset.serviceDuration = String(service.duration_minutes);
+                        const details = document.createElement('span');
+                        details.className = 'bh-public-service__details';
+                        const name = document.createElement('strong');
+                        name.textContent = service.name;
+                        details.append(name);
+                        if (service.description) {
+                            const description = document.createElement('small');
+                            description.textContent = service.description;
+                            details.append(description);
+                        }
+                        const duration = document.createElement('small');
+                        duration.textContent = `${service.duration_minutes} min`;
+                        details.append(duration);
+                        const price = document.createElement('span');
+                        price.className = 'bh-public-service__price';
+                        price.textContent = service.price;
+                        label.append(input, details, price);
+                        serviceList.append(label);
+                    });
                 });
                 if (serviceFieldset) serviceFieldset.disabled = result.services.length === 0;
                 if (serviceStatus) {
