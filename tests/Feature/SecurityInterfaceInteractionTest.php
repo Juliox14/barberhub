@@ -42,13 +42,11 @@ class SecurityInterfaceInteractionTest extends TestCase
         $this->assertStringContainsString('data-security-section="audit-log"', $fragment->json('html'));
     }
 
-    public function test_account_navigation_groups_both_security_links_on_desktop_and_mobile_only_for_admins(): void
+    public function test_account_navigation_groups_both_security_links_in_the_platform_shell_only_for_admins(): void
     {
         $admin = User::factory()->create(['is_platform_admin' => true]);
         $dom = $this->dom($this->actingAs($admin)->get(route('profile.edit'))->assertOk());
-        foreach (['desktop', 'mobile'] as $surface) {
-            $this->assertSecurityNavigation($dom, $surface);
-        }
+        $this->assertSecurityNavigation($dom, 'platform');
 
         $member = User::factory()->create();
         $profile = $this->actingAs($member)->get(route('profile.edit'))->assertOk();
