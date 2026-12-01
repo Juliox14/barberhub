@@ -1,4 +1,4 @@
-const PIXELS_PER_MINUTE = 1.5;
+const PIXELS_PER_MINUTE = 1.25;
 
 export function addDays(date, amount) {
     const value = new Date(`${date}T12:00:00Z`);
@@ -47,6 +47,7 @@ export function createAgenda(initial, endpoint) {
         filters: { ...initial.filters },
         sort: 'time',
         direction: 'asc',
+        filtersOpen: false,
         loading: false,
         saving: false,
         error: '',
@@ -91,17 +92,73 @@ export function createAgenda(initial, endpoint) {
                 this.load();
             };
             window.addEventListener('popstate', this.popstateHandler);
+            this.viewportHandler = () => this.fitViewport();
+            window.addEventListener('resize', this.viewportHandler);
+            window.visualViewport?.addEventListener('resize', this.viewportHandler);
+            if (window.ResizeObserver) {
+                this.viewportObserver = new window.ResizeObserver(this.viewportHandler);
+                for (let sibling = this.$el.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+                    this.viewportObserver.observe(sibling);
+                }
+                const footer = this.$el.closest('main')?.nextElementSibling;
+                if (footer?.tagName === 'FOOTER') { this.viewportObserver.observe(footer); }
+            }
+            this.$nextTick(() => this.fitViewport());
         },
         destroy() {
             window.clearInterval(this.timer);
             this.controller?.abort();
             window.removeEventListener('popstate', this.popstateHandler);
+            window.removeEventListener('resize', this.viewportHandler);
+            window.visualViewport?.removeEventListener('resize', this.viewportHandler);
+            this.viewportObserver?.disconnect();
         },
         get selected() {
             return this.data.appointments.find(item => item.id === this.selectedId) || null;
         },
-        get filtered() {
-            return Object.values(this.filters).some(value => value !== '' && value !== null && value !== undefined);
+        get activeFilterCount() {
+            return Object.values(this.filters).filter(value => value !== '' && value !== null && value !== undefined).length;
+        },
+        get filtered() { return this.activeFilterCount > 0; },
+        get singleBarberDay() { return this.view === 'day' && this.visibleBarbers.length === 1; },
+        get dayWindow() {
+            return this.data.days.find(day => day.date === this.date)?.windows.find(window => window.barber_id === this.visibleBarbers[0]?.id) || null;
+        },
+        get nextAppointment() {
+            const barberId = this.visibleBarbers[0]?.id;
+            return this.data.appointments
+                .filter(item => item.status === 'scheduled' && item.date === this.date && item.barber_id === barberId && item.starts_at >= this.data.now)
+                .sort((left, right) => left.starts_at.localeCompare(right.starts_at) || left.id - right.id)[0] || null;
+        },
+        get toolbarDate() {
+            if (this.view === 'week' && this.data.range) {
+                const options = { day: 'numeric', month: 'long' };
+                return `${this.dateLabel(this.data.range.start, options)} – ${this.dateLabel(this.data.range.end, { ...options, year: 'numeric' })}`;
+            }
+            const date = this.date || this.data.date;
+            const label = this.dateLabel(date, { weekday: 'long', day: 'numeric', month: 'long', ...(date.slice(0, 4) !== this.data.today.slice(0, 4) ? { year: 'numeric' } : {}) });
+            return label.charAt(0).toUpperCase() + label.slice(1);
+        },
+        pixelOffset(minutes) { return minutes * PIXELS_PER_MINUTE; },
+        durationLabel(minutes) {
+            const hours = Math.floor(minutes / 60);
+            const remainder = minutes % 60;
+            return [hours ? `${hours} h` : '', remainder ? `${remainder} min` : ''].filter(Boolean).join(' ') || '0 min';
+        },
+        fitViewport() {
+            const main = this.$el.closest('main');
+            const padding = main ? parseFloat(window.getComputedStyle(main).paddingBottom) || 0 : 0;
+            const footer = main?.nextElementSibling?.tagName === 'FOOTER' ? main.nextElementSibling.getBoundingClientRect().height : 0;
+            const top = this.$el.getBoundingClientRect().top + window.scrollY;
+            this.$el.style.setProperty('--agenda-height', `${Math.max(0, window.innerHeight - top - padding - footer)}px`);
+        },
+        toggleFilters() {
+            this.filtersOpen = !this.filtersOpen;
+            if (this.filtersOpen) { this.$nextTick(() => this.$refs.filtersPanel.querySelector('select').focus()); }
+        },
+        closeFilters() {
+            this.filtersOpen = false;
+            this.$refs.filterTrigger.focus();
         },
         get visibleBarbers() {
             return this.data.barbers.filter(barber => !this.filters.barber_id || Number(this.filters.barber_id) === barber.id);
@@ -136,7 +193,7 @@ export function createAgenda(initial, endpoint) {
         },
         time: minuteLabel,
         dateLabel(date, options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) {
-            return new Intl.DateTimeFormat(this.data.locale || 'es', { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+            return new Intl.DateTimeFormat('es-MX', { ...options, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
         },
         historyDate(value) {
             if (!value) { return 'Sin registro'; }
@@ -180,7 +237,7 @@ export function createAgenda(initial, endpoint) {
             this.loading = showLoading;
             try {
                 const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: this.controller.signal });
-                if (!response.ok) { throw new Error('No se pudo actualizar la agenda. Revisá la conexión o volvé a iniciar sesión.'); }
+                if (!response.ok) { throw new Error('No se pudo actualizar la agenda. Revisa la conexión o vuelve a iniciar sesión.'); }
                 const payload = await response.json();
                 if (requestNumber !== this.requestNumber) { return false; }
                 this.data = payload;
@@ -188,7 +245,7 @@ export function createAgenda(initial, endpoint) {
                 window.history.replaceState({}, '', url);
                 return true;
             } catch (error) {
-                if (error.name !== 'AbortError') { this.error = error.message || 'Error de conexión. Intentá actualizar la agenda.'; }
+                if (error.name !== 'AbortError') { this.error = error.message || 'Error de conexión. Intenta actualizar la agenda.'; }
                 return false;
             } finally {
                 if (requestNumber === this.requestNumber) { this.loading = false; }
@@ -223,6 +280,7 @@ export function createAgenda(initial, endpoint) {
             this.showPanel('create-appointment');
         },
         showPanel(id) {
+            this.filtersOpen = false;
             (this.lastTrigger || this.$el).dispatchEvent(new CustomEvent('form-slide-over-open', { bubbles: true, detail: { id } }));
         },
         async mutate(url, form, method = 'POST') {
@@ -235,17 +293,17 @@ export function createAgenda(initial, endpoint) {
                 const response = await fetch(url, { method: 'POST', headers: { Accept: 'application/json' }, body: form });
                 const payload = await response.json().catch(() => null);
                 if (!payload) {
-                    this.error = 'No se pudo confirmar la operación. Revisá tu sesión y actualizá la agenda antes de repetirla.';
+                    this.error = 'No se pudo confirmar la operación. Revisa tu sesión y actualiza la agenda antes de repetirla.';
                     return false;
                 }
                 if (!response.ok) {
-                    this.error = Object.values(payload.errors || {}).flat().join(' ') || payload.message || 'No se pudo guardar. Actualizá la agenda y revisá tus permisos.';
+                    this.error = Object.values(payload.errors || {}).flat().join(' ') || payload.message || 'No se pudo guardar. Actualiza la agenda y revisa tus permisos.';
                     return false;
                 }
                 this.notice = payload.message || 'Operación completada correctamente.';
                 return true;
             } catch {
-                this.error = 'Error de conexión. No se pudo confirmar la operación. Actualizá la agenda antes de volver a intentarlo.';
+                this.error = 'Error de conexión. No se pudo confirmar la operación. Actualiza la agenda antes de volver a intentarlo.';
                 return false;
             } finally { this.saving = false; }
         },
@@ -257,7 +315,7 @@ export function createAgenda(initial, endpoint) {
         async create(form) {
             if (await this.mutate(form.action, new FormData(form))) {
                 this.$dispatch('form-slide-over-close', { id: 'create-appointment' });
-                if (!await this.load(false)) { this.error = 'La cita fue guardada, pero no se pudo actualizar la agenda. Usá Actualizar; no vuelvas a crearla.'; }
+                if (!await this.load(false)) { this.error = 'La cita fue guardada, pero no se pudo actualizar la agenda. Usa «Actualizar agenda»; no vuelvas a crearla.'; }
             }
         },
         async action(kind) {
@@ -270,7 +328,7 @@ export function createAgenda(initial, endpoint) {
                 if (this.data.permissions.manage) { form.set('barber_id', this.rescheduleBarber); }
             }
             if (await this.mutate(item.urls[kind], form, kind === 'reschedule' ? 'PUT' : 'POST')) {
-                if (!await this.load(false)) { this.error = 'La operación fue guardada, pero no se pudo actualizar la agenda. Usá Actualizar antes de repetirla.'; }
+                if (!await this.load(false)) { this.error = 'La operación fue guardada, pero no se pudo actualizar la agenda. Usa «Actualizar agenda» antes de repetirla.'; }
             }
         },
         startDrag(event, item) {

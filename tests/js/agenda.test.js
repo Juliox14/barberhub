@@ -9,7 +9,48 @@ test('temporal navigation preserves calendar dates across month and year boundar
 });
 
 test('real duration controls appointment placement and height', () => {
-    assert.deepEqual(blockGeometry({ start: 555, end: 600 }, 540), { top: 22.5, height: 67.5 });
+    assert.deepEqual(blockGeometry({ start: 555, end: 600 }, 540), { top: 18.75, height: 56.25 });
+});
+
+test('adaptive day summary is enabled only for one visible barber and counts active filters', () => {
+    for (const count of [1, 2, 4, 6]) {
+        const agenda = createAgenda({ view: 'day', filters: { barber_id: '', service_id: null, status: '' }, barbers: Array.from({ length: count }, (_, index) => ({ id: index + 1 })), appointments: [] }, '/agenda');
+        assert.equal(agenda.singleBarberDay, count === 1);
+        assert.equal(agenda.activeFilterCount, 0);
+        agenda.filters = { barber_id: '1', service_id: '3', status: 'scheduled' };
+        assert.equal(agenda.singleBarberDay, true);
+        assert.equal(agenda.activeFilterCount, 3);
+        agenda.view = 'week';
+        assert.equal(agenda.singleBarberDay, false);
+        agenda.view = 'list';
+        assert.equal(agenda.singleBarberDay, false);
+    }
+});
+
+test('next appointment uses real scheduled records in the selected day and barber, not list sort order', () => {
+    const agenda = createAgenda({ date: '2026-12-01', view: 'day', now: '2026-12-01T10:00', filters: {}, barbers: [{ id: 1 }], days: [{ date: '2026-12-01', windows: [{ barber_id: 1, start: 540, end: 1080 }] }], appointments: [
+        { id: 1, barber_id: 1, date: '2026-12-01', starts_at: '2026-12-01T13:00', status: 'scheduled' },
+        { id: 2, barber_id: 1, date: '2026-12-01', starts_at: '2026-12-01T11:00', status: 'cancelled' },
+        { id: 3, barber_id: 1, date: '2026-12-01', starts_at: '2026-12-01T09:00', status: 'scheduled' },
+        { id: 4, barber_id: 1, date: '2026-12-01', starts_at: '2026-12-01T12:00', status: 'scheduled' },
+        { id: 5, barber_id: 2, date: '2026-12-01', starts_at: '2026-12-01T10:30', status: 'scheduled' },
+        { id: 6, barber_id: 1, date: '2026-12-02', starts_at: '2026-12-02T10:30', status: 'scheduled' },
+    ] }, '/agenda');
+    assert.equal(agenda.nextAppointment.id, 4);
+    assert.deepEqual(agenda.dayWindow, { barber_id: 1, start: 540, end: 1080 });
+    agenda.data.appointments = [];
+    assert.equal(agenda.nextAppointment, null);
+    agenda.data.days[0].windows = [];
+    assert.equal(agenda.dayWindow, null);
+});
+
+test('dates use readable Mexican Spanish and density remains proportional for every duration', () => {
+    const agenda = createAgenda({ date: '2026-12-01', today: '2026-12-01', view: 'day', filters: {} }, '/agenda');
+    assert.equal(agenda.toolbarDate, 'Martes, 1 de diciembre');
+    assert.equal(agenda.pixelOffset(60), 75);
+    for (const duration of [15, 30, 45, 60, 90, 120]) {
+        assert.equal(blockGeometry({ start: 540, end: 540 + duration }, 540).height, duration * 1.25);
+    }
 });
 
 test('available slots respect effective windows and unfiltered occupied appointments', () => {
@@ -52,7 +93,7 @@ test('an expired session returning HTML is not reported as a successful mutation
     try {
         assert.equal(await agenda.mutate('/cancel', new FormData()), false);
         assert.equal(agenda.notice, '');
-        assert.match(agenda.error, /sesión/);
+        assert.equal(agenda.error, 'No se pudo confirmar la operación. Revisa tu sesión y actualiza la agenda antes de repetirla.');
         assert.equal(agenda.data.appointments[0].id, 9);
     } finally { globalThis.fetch = originalFetch; }
 });
@@ -79,6 +120,55 @@ test('data refresh preserves selected appointment, filters and scroll container'
         assert.equal(agenda.$refs.calendar.scrollTop, 444);
         assert.equal(agenda.loading, false);
     } finally { globalThis.fetch = originalFetch; globalThis.window = originalWindow; }
+});
+
+test('filter popover focuses its first control and restores the trigger on Escape or Done', () => {
+    const agenda = createAgenda({ filters: {} }, '/agenda');
+    const focused = [];
+    agenda.$nextTick = callback => callback();
+    agenda.$refs = { filtersPanel: { querySelector: () => ({ focus: () => focused.push('select') }) }, filterTrigger: { focus: () => focused.push('trigger') } };
+    agenda.toggleFilters();
+    assert.equal(agenda.filtersOpen, true);
+    agenda.closeFilters();
+    assert.equal(agenda.filtersOpen, false);
+    assert.deepEqual(focused, ['select', 'trigger']);
+});
+
+test('calendar viewport accounts for layout padding and footer without a second page-height calendar', () => {
+    const agenda = createAgenda({ filters: {} }, '/agenda');
+    const originalWindow = globalThis.window;
+    let height;
+    const main = { nextElementSibling: { tagName: 'FOOTER', getBoundingClientRect: () => ({ height: 40 }) } };
+    agenda.$el = { closest: () => main, getBoundingClientRect: () => ({ top: 100 }), style: { setProperty: (name, value) => { assert.equal(name, '--agenda-height'); height = value; } } };
+    globalThis.window = { innerHeight: 900, scrollY: 20, getComputedStyle: () => ({ paddingBottom: '32px' }) };
+    try {
+        agenda.fitViewport();
+        assert.equal(height, '708px');
+    } finally { globalThis.window = originalWindow; }
+});
+
+test('viewport tracking follows surrounding banners and is removed with the existing refresh timer', () => {
+    const agenda = createAgenda({ date: '2026-12-01', view: 'day', filters: {} }, '/agenda');
+    const originalWindow = globalThis.window;
+    const observed = [];
+    const events = [];
+    const footer = { tagName: 'FOOTER', getBoundingClientRect: () => ({ height: 40 }) };
+    const banner = { previousElementSibling: null };
+    agenda.$el = { previousElementSibling: banner, closest: () => ({ nextElementSibling: footer }), getBoundingClientRect: () => ({ top: 100 }), style: { setProperty() {} }, addEventListener() {} };
+    agenda.$nextTick = callback => callback();
+    globalThis.window = {
+        location: { href: 'https://barvel.test/agenda?view=day' }, matchMedia: () => ({ matches: false }),
+        setInterval: (_callback, period) => { assert.equal(period, 30000); return 7; }, clearInterval: id => { assert.equal(id, 7); },
+        addEventListener: name => events.push(`add:${name}`), removeEventListener: name => events.push(`remove:${name}`),
+        innerHeight: 900, scrollY: 0, getComputedStyle: () => ({ paddingBottom: '32px' }),
+        ResizeObserver: class { observe(element) { observed.push(element); } disconnect() { events.push('disconnect'); } },
+    };
+    try {
+        agenda.init();
+        assert.deepEqual(observed, [banner, footer]);
+        agenda.destroy();
+        assert.deepEqual(events, ['add:popstate', 'add:resize', 'remove:popstate', 'remove:resize', 'disconnect']);
+    } finally { globalThis.window = originalWindow; }
 });
 
 test('connection failure preserves appointments and actionable feedback', async () => {
