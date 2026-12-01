@@ -12,8 +12,8 @@ Scope: existing agenda UI/UX only. This document recovers intent from compacted 
 - S7 — Attempt browser checks for 1/2/4/6 barbers, empty/busy days, varied durations, Day/Week/List, drawer, creation/rescheduling, desktop/tablet/mobile, keyboard/contrast, implemented themes. Isolated fixtures only. Unavailable scenarios must be explicitly NOT VERIFIED, never passed. Run applicable regressions and retain current branch.
 
 ## Tasks
-- T1 | S1-S6 | parent inline: one dependent agenda UI behavior unit, no writer trigger | in_progress | normalized-candidate checks passed; local commit pending
-- T2 | S7 | parent regression + bounded browser attempt | pending | regressions passed except three pre-existing global JS failures; browser matrix recorded below, interactive QA blocked by missing tooling
+- T1 | S1-S6 | parent inline: one dependent agenda UI behavior unit, no writer trigger | done | `d85fb7d`; 14 JS, 108 PHP/1889 assertions, build/Blade/diff passed
+- T2 | S7 | parent regression + bounded browser attempt | blocked | functional evidence recorded; awaits browser/automation availability for interactive visual matrix; no visual scenario approved
 
 ## Log
 ### L1 — Request recovery
@@ -73,3 +73,6 @@ Attempted PATH discovery for chromium/chromium-browser/google-chrome/google-chro
 | Light theme | NOT APPLICABLE | No light agenda/application theme implemented in current tenant shell |
 
 Browser QA remains a real blocker to visual approval, not a pass. Next allowed step when tooling exists: isolated-fixture browser matrix, without production edits. No visual-completion claim until then.
+
+### L6 — Local delivery evidence
+`d85fb7d` holds the normalized UI, regression tests and task specification on `feat/operational-agenda`. Only the five intended files were staged. Final source tests were observed before committing; no source changes followed. This evidence update records T1 done and T2 blocked, not overall visual completion. No push, PR, merge, native review, dependency installation or production write. Existing user-owned dirty/untracked paths remain outside these commits. Risk: none (private agenda UI and component helpers; no unrequested consumer or shared contract change).
