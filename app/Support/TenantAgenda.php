@@ -93,9 +93,6 @@ final class TenantAgenda
             ];
         }
 
-        $dayWindows = collect($days)->firstWhere('date', $date)['windows'] ?? [];
-        $dayWindows = array_values(array_filter($dayWindows, fn (array $window): bool => in_array($window['barber_id'], $selectedBarberIds, true)));
-        $availableMinutes = array_sum(array_map(fn (array $window): int => $window['end'] - $window['start'], $dayWindows));
         $busy = $scheduled->map(fn (Appointment $appointment): array => [
             'id' => $appointment->id,
             'barber_id' => $appointment->barber_id,
@@ -103,14 +100,28 @@ final class TenantAgenda
             'start' => $this->minutes(substr($appointment->getRawOriginal('starts_at'), 11, 5)),
             'end' => $this->minutes(substr($appointment->getRawOriginal('ends_at'), 11, 5)),
         ])->values()->all();
-        $occupiedMinutes = $this->occupiedMinutes(
-            $appointments->whereIn('status', [Appointment::STATUS_SCHEDULED, Appointment::STATUS_COMPLETED])
-                ->whereIn('barber_id', $selectedBarberIds),
-            $date,
-            $dayWindows,
-        );
         $dayAppointments = $appointments->filter(fn (Appointment $appointment): bool => substr($appointment->getRawOriginal('starts_at'), 0, 10) === $date
                 && ($barberId === null || $appointment->barber_id === $barberId));
+        $metricAppointments = $view === 'week'
+            ? $appointments->filter(fn (Appointment $appointment): bool => $barberId === null || $appointment->barber_id === $barberId)
+            : $dayAppointments;
+        $metricDays = $view === 'week'
+            ? $days
+            : array_values(array_filter($days, fn (array $day): bool => $day['date'] === $date));
+        $availableMinutes = 0;
+        $occupiedMinutes = 0;
+        $occupiedAppointments = $metricAppointments->whereIn('status', [Appointment::STATUS_SCHEDULED, Appointment::STATUS_COMPLETED]);
+        foreach ($metricDays as $metricDay) {
+            $metricWindows = array_values(array_filter(
+                $metricDay['windows'],
+                fn (array $window): bool => in_array($window['barber_id'], $selectedBarberIds, true),
+            ));
+            $availableMinutes += array_sum(array_map(
+                fn (array $window): int => $window['end'] - $window['start'],
+                $metricWindows,
+            ));
+            $occupiedMinutes += $this->occupiedMinutes($occupiedAppointments, $metricDay['date'], $metricWindows);
+        }
 
         return [
             'date' => $date,
@@ -129,8 +140,8 @@ final class TenantAgenda
             'filters' => ['barber_id' => $barberId, 'service_id' => $serviceId, 'status' => $status],
             'permissions' => ['manage' => $canManage, 'create' => $canCreate],
             'metrics' => [
-                'total' => $dayAppointments->count(),
-                'completed' => $dayAppointments->where('status', Appointment::STATUS_COMPLETED)->count(),
+                'total' => $metricAppointments->count(),
+                'completed' => $metricAppointments->where('status', Appointment::STATUS_COMPLETED)->count(),
                 'occupancy' => $availableMinutes > 0 ? round($occupiedMinutes / $availableMinutes * 100, 1) : 0,
                 'available_minutes' => $availableMinutes,
                 'occupied_minutes' => $occupiedMinutes,

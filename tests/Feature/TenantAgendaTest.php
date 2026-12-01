@@ -105,11 +105,13 @@ class TenantAgendaTest extends TestCase
         ]);
 
         $response = $this->actingAs($user)->withHeader('Accept', 'application/json')
-            ->get(route('tenant.appointments.index', ['barbershop' => $shop, 'date' => '2026-10-05'], false));
+            ->get(route('tenant.appointments.index', ['barbershop' => $shop, 'date' => '2026-10-05', 'view' => 'week'], false));
 
         $response->assertOk()->assertJsonCount(1, 'barbers')
             ->assertJsonPath('barbers.0.id', $barber->id)
             ->assertJsonPath('appointments.0.id', $appointment->id)
+            ->assertJsonPath('metrics.total', 1)
+            ->assertJsonPath('metrics.completed', 0)
             ->assertJsonMissingPath('appointments.0.history');
     }
 
@@ -142,6 +144,91 @@ class TenantAgendaTest extends TestCase
             ->assertJsonCount(1, 'busy')
             ->assertJsonPath('metrics.total', 4)
             ->assertJsonPath('metrics.completed', 1);
+    }
+
+    public function test_json_week_metrics_cover_the_full_period_and_selected_barber_scope_independent_of_appointment_filters(): void
+    {
+        $shop = Barbershop::factory()->create(['timezone' => 'UTC']);
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($shop)->create(['role' => Membership::ROLE_OWNER]);
+        [$barber, $service, $otherService] = $this->scheduleableRecords($shop);
+        $otherBarber = Barber::factory()->for($shop)->create(['active' => true]);
+        $otherBarber->services()->sync([$service->id]);
+        BarberAvailability::factory()->for($otherBarber)->create([
+            'weekday' => BusinessHour::WEEKDAY_MONDAY, 'starts_at' => '12:00', 'ends_at' => '16:00', 'active' => true,
+        ]);
+
+        foreach ([
+            [BusinessHour::WEEKDAY_TUESDAY, '10:00', '14:00', false],
+            [BusinessHour::WEEKDAY_WEDNESDAY, null, null, true],
+            [BusinessHour::WEEKDAY_THURSDAY, '09:00', '15:00', false],
+        ] as [$weekday, $opensAt, $closesAt, $closed]) {
+            BusinessHour::factory()->for($shop)->create([
+                'weekday' => $weekday, 'opens_at' => $opensAt, 'closes_at' => $closesAt, 'closed' => $closed,
+            ]);
+        }
+        foreach ([
+            [BusinessHour::WEEKDAY_TUESDAY, '10:00', '14:00'],
+            [BusinessHour::WEEKDAY_THURSDAY, '09:00', '15:00'],
+        ] as [$weekday, $startsAt, $endsAt]) {
+            BarberAvailability::factory()->for($barber)->create([
+                'weekday' => $weekday, 'starts_at' => $startsAt, 'ends_at' => $endsAt, 'active' => true,
+            ]);
+        }
+        foreach ([
+            [$barber, $service, Appointment::STATUS_SCHEDULED, '2026-10-05 10:00:00', '2026-10-05 11:00:00'],
+            [$barber, $otherService, Appointment::STATUS_COMPLETED, '2026-10-06 10:00:00', '2026-10-06 12:00:00'],
+            [$barber, $service, Appointment::STATUS_SCHEDULED, '2026-10-08 09:00:00', '2026-10-08 10:00:00'],
+            [$otherBarber, $service, Appointment::STATUS_SCHEDULED, '2026-10-05 12:00:00', '2026-10-05 13:00:00'],
+        ] as [$assignedBarber, $assignedService, $status, $startsAt, $endsAt]) {
+            Appointment::factory()->for($shop)->for($assignedBarber)->for($assignedService)->create([
+                'starts_at' => $startsAt, 'ends_at' => $endsAt, 'status' => $status,
+            ]);
+        }
+
+        $response = $this->actingAs($owner)->withHeader('Accept', 'application/json')
+            ->get(route('tenant.appointments.index', [
+                'barbershop' => $shop,
+                'date' => '2026-10-05',
+                'view' => 'week',
+                'barber_id' => $barber->id,
+                'service_id' => $otherService->id,
+                'status' => Appointment::STATUS_CANCELLED,
+            ], false));
+
+        $response->assertOk()->assertJsonCount(0, 'appointments')
+            ->assertJsonPath('metrics.total', 3)
+            ->assertJsonPath('metrics.completed', 1)
+            ->assertJsonPath('metrics.available_minutes', 1140)
+            ->assertJsonPath('metrics.occupied_minutes', 240)
+            ->assertJsonPath('metrics.occupancy', 21.1);
+
+        $allBarbersResponse = $this->actingAs($owner)->withHeader('Accept', 'application/json')
+            ->get(route('tenant.appointments.index', [
+                'barbershop' => $shop,
+                'date' => '2026-10-05',
+                'view' => 'week',
+                'service_id' => $otherService->id,
+                'status' => Appointment::STATUS_CANCELLED,
+            ], false));
+
+        $allBarbersResponse->assertOk()->assertJsonCount(0, 'appointments')
+            ->assertJsonPath('metrics.total', 4)
+            ->assertJsonPath('metrics.completed', 1)
+            ->assertJsonPath('metrics.available_minutes', 1380)
+            ->assertJsonPath('metrics.occupied_minutes', 300)
+            ->assertJsonPath('metrics.occupancy', 21.7);
+
+        $listResponse = $this->actingAs($owner)->withHeader('Accept', 'application/json')
+            ->get(route('tenant.appointments.index', [
+                'barbershop' => $shop, 'date' => '2026-10-05', 'view' => 'list', 'barber_id' => $barber->id,
+            ], false));
+
+        $listResponse->assertOk()->assertJsonPath('metrics.total', 1)
+            ->assertJsonPath('metrics.completed', 0)
+            ->assertJsonPath('metrics.available_minutes', 540)
+            ->assertJsonPath('metrics.occupied_minutes', 60)
+            ->assertJsonPath('metrics.occupancy', 11.1);
     }
 
     public function test_json_agenda_intersects_and_unions_occupied_time_with_effective_windows(): void
