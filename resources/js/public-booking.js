@@ -415,6 +415,7 @@ function initializeAvailability(document, fetchImplementation) {
                 });
                 groups.forEach((group) => {
                     const heading = document.createElement('h3');
+                    heading.className = 'mb-2';
                     heading.textContent = group.name;
                     serviceList.append(heading);
                     group.services.forEach((service) => {

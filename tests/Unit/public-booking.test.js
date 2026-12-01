@@ -66,6 +66,7 @@ test('professional changes render category groups safely and keep uncategorized 
     assert.deepEqual(serviceList.children.map((node) => node.tagName === 'h3' ? node.textContent : node.children[1].children[0].textContent), [
         '<img src=x onerror=bad()>', 'Corte', 'Barba', 'Otros servicios', 'Extra',
     ]);
+    assert.deepEqual(serviceList.children.filter((node) => node.tagName === 'h3').map((node) => node.className), ['mb-2', 'mb-2']);
     assert.equal(serviceList.children[1].children[0].name, 'service_id');
     assert.equal(serviceList.children[1].children[0].value, '11');
     assert.equal(serviceFieldset.disabled, false);
