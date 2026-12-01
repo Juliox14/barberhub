@@ -48,6 +48,7 @@ export function createAgenda(initial, endpoint) {
         sort: 'time',
         direction: 'asc',
         filtersOpen: false,
+        summaryOpen: true,
         loading: false,
         saving: false,
         error: '',
@@ -121,8 +122,11 @@ export function createAgenda(initial, endpoint) {
         },
         get filtered() { return this.activeFilterCount > 0; },
         get singleBarberDay() { return this.view === 'day' && this.visibleBarbers.length === 1; },
+        get selectedDay() {
+            return this.data.days.find(day => day.date === this.date) || null;
+        },
         get dayWindow() {
-            return this.data.days.find(day => day.date === this.date)?.windows.find(window => window.barber_id === this.visibleBarbers[0]?.id) || null;
+            return this.selectedDay?.windows.find(window => window.barber_id === this.visibleBarbers[0]?.id) || null;
         },
         get nextAppointment() {
             const barberId = this.visibleBarbers[0]?.id;
@@ -212,6 +216,49 @@ export function createAgenda(initial, endpoint) {
         },
         appointmentsFor(date, barberId = null) {
             return this.data.appointments.filter(item => item.date === date && (barberId === null || item.barber_id === barberId));
+        },
+        statusCounts(date, barberId) {
+            const counts = { scheduled: 0, completed: 0, cancelled: 0, no_show: 0 };
+            for (const item of this.appointmentsFor(date, barberId)) {
+                if (Object.hasOwn(counts, item.status)) { counts[item.status] += 1; }
+            }
+            return counts;
+        },
+        barberMetrics(day, barberId) {
+            const windows = (day?.windows || [])
+                .filter(window => Number(window.barber_id) === Number(barberId) && window.end > window.start)
+                .map(window => [window.start, window.end]);
+            const mergedWindows = this.mergeIntervals(windows);
+            const intervals = (this.data.busy || [])
+                .filter(item => item.date === day?.date && Number(item.barber_id) === Number(barberId) && item.end > item.start)
+                .flatMap(item => mergedWindows
+                    .map(([start, end]) => [Math.max(start, item.start), Math.min(end, item.end)])
+                    .filter(([start, end]) => start < end));
+            const available = mergedWindows.reduce((total, [start, end]) => total + end - start, 0);
+            const occupied = this.mergeIntervals(intervals).reduce((total, [start, end]) => total + end - start, 0);
+            return { available, occupied, occupancy: available > 0 ? Math.round(occupied / available * 1000) / 10 : 0 };
+        },
+        mergeIntervals(intervals) {
+            const merged = [];
+            for (const [start, end] of intervals.sort((left, right) => left[0] - right[0] || left[1] - right[1])) {
+                const previous = merged.at(-1);
+                if (previous && start <= previous[1]) { previous[1] = Math.max(previous[1], end); }
+                else { merged.push([start, end]); }
+            }
+            return merged;
+        },
+        barberDaySummary(barber) {
+            const appointments = this.appointmentsFor(this.date, barber.id);
+            const windows = (this.selectedDay?.windows || []).filter(window => Number(window.barber_id) === Number(barber.id));
+            const hours = windows.length ? `${this.time(Math.min(...windows.map(window => window.start)))}–${this.time(Math.max(...windows.map(window => window.end)))}` : 'No disponible';
+            return `${appointments.length} ${appointments.length === 1 ? 'cita' : 'citas'} · ${hours}`;
+        },
+        toggleSummary() {
+            this.summaryOpen = !this.summaryOpen;
+            this.$nextTick(() => {
+                const trigger = this.summaryOpen ? this.$refs.summaryCollapse : this.$refs.summaryReopen;
+                trigger?.focus();
+            });
         },
         available(day, barberId, minute, ignoreId = null) {
             return slotAvailable(day, barberId, minute, this.data.busy || [], ignoreId)

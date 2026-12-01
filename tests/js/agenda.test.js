@@ -73,6 +73,74 @@ test('overlapping appointment states remain visible in separate calendar lanes',
     assert.deepEqual(layout[3], { lane: 0, lanes: 1 });
 });
 
+test('barber header occupancy clips and unions scheduled intervals against real work windows', () => {
+    const agenda = createAgenda({
+        date: '2026-10-05',
+        days: [{ date: '2026-10-05', windows: [
+            { barber_id: 1, start: 500, end: 600 },
+            { barber_id: 1, start: 550, end: 650 },
+            { barber_id: 2, start: 500, end: 650 },
+        ] }],
+        busy: [
+            { id: 1, barber_id: 1, date: '2026-10-05', start: 450, end: 510 },
+            { id: 2, barber_id: 1, date: '2026-10-05', start: 505, end: 530 },
+            { id: 3, barber_id: 1, date: '2026-10-05', start: 580, end: 620 },
+            { id: 4, barber_id: 2, date: '2026-10-05', start: 500, end: 650 },
+            { id: 5, barber_id: 1, date: '2026-10-06', start: 500, end: 650 },
+        ],
+        appointments: [],
+    }, '/agenda');
+
+    assert.deepEqual(agenda.barberMetrics(agenda.data.days[0], 1), { available: 150, occupied: 70, occupancy: 46.7 });
+    assert.deepEqual(agenda.barberMetrics(agenda.data.days[0], 3), { available: 0, occupied: 0, occupancy: 0 });
+});
+
+test('sidebar status distribution counts only actual statuses for the selected barber and day', () => {
+    const agenda = createAgenda({ date: '2026-10-05', appointments: [
+        { id: 1, date: '2026-10-05', barber_id: 1, status: 'scheduled' },
+        { id: 2, date: '2026-10-05', barber_id: 1, status: 'scheduled' },
+        { id: 3, date: '2026-10-05', barber_id: 1, status: 'completed' },
+        { id: 4, date: '2026-10-05', barber_id: 1, status: 'cancelled' },
+        { id: 5, date: '2026-10-05', barber_id: 1, status: 'no_show' },
+        { id: 6, date: '2026-10-05', barber_id: 2, status: 'scheduled' },
+        { id: 7, date: '2026-10-06', barber_id: 1, status: 'completed' },
+        { id: 8, date: '2026-10-05', barber_id: 1, status: 'unknown' },
+    ] }, '/agenda');
+
+    assert.deepEqual(agenda.statusCounts('2026-10-05', 1), { scheduled: 2, completed: 1, cancelled: 1, no_show: 1 });
+    assert.deepEqual(agenda.statusCounts('2026-10-05', 2), { scheduled: 1, completed: 0, cancelled: 0, no_show: 0 });
+});
+
+test('day summary can be collapsed and reopened without changing the calendar view', () => {
+    const agenda = createAgenda({ view: 'day', appointments: [] }, '/agenda');
+    agenda.$refs = { summaryCollapse: { focus() {} }, summaryReopen: { focus() {} } };
+    agenda.$nextTick = callback => callback();
+
+    assert.equal(agenda.summaryOpen, true);
+    agenda.toggleSummary();
+    assert.equal(agenda.summaryOpen, false);
+    agenda.toggleSummary();
+    assert.equal(agenda.summaryOpen, true);
+    assert.equal(agenda.view, 'day');
+});
+
+test('summary collapse and reopen move keyboard focus to the visible toggle', () => {
+    const agenda = createAgenda({ view: 'day', appointments: [] }, '/agenda');
+    const focused = [];
+    agenda.$refs = {
+        summaryCollapse: { focus: () => focused.push('collapse') },
+        summaryReopen: { focus: () => focused.push('reopen') },
+    };
+    agenda.$nextTick = callback => callback();
+
+    agenda.toggleSummary();
+    assert.deepEqual(focused, ['reopen']);
+    agenda.toggleSummary();
+
+    assert.deepEqual(focused, ['reopen', 'collapse']);
+    assert.equal(agenda.view, 'day');
+});
+
 test('failed mutation leaves the original appointment and displays the backend conflict', async () => {
     const initial = { date: '2026-10-05', view: 'day', filters: {}, appointments: [{ id: 5, start: 600, end: 645 }] };
     const agenda = createAgenda(initial, '/agenda');
