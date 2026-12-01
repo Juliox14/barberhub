@@ -49,21 +49,53 @@ class AppointmentScheduler
         });
     }
 
-    public function reschedule(Appointment $appointment, CarbonInterface $startsAt, bool $requireFutureStart = true): Appointment
-    {
-        return DB::transaction(function () use ($appointment, $startsAt, $requireFutureStart): Appointment {
-            $barber = Barber::query()->whereKey($appointment->barber_id)->lockForUpdate()->firstOrFail();
+    public function reschedule(
+        Appointment $appointment,
+        CarbonInterface $startsAt,
+        bool $requireFutureStart = true,
+        ?Barber $targetBarber = null,
+        bool $preserveDuration = false,
+    ): Appointment {
+        return DB::transaction(function () use ($appointment, $startsAt, $requireFutureStart, $targetBarber, $preserveDuration): Appointment {
+            $barberIds = collect([$appointment->barber_id, $targetBarber?->id])
+                ->filter()
+                ->unique()
+                ->sort()
+                ->values();
+            $lockedBarbers = Barber::query()
+                ->whereIn('id', $barberIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
             $appointment = Appointment::query()->whereKey($appointment->id)->lockForUpdate()->firstOrFail();
+            if (! $lockedBarbers->has($appointment->barber_id)) {
+                throw ValidationException::withMessages(['starts_at' => 'La cita fue modificada por otra persona. Actualiza la agenda antes de reprogramar.']);
+            }
 
             if ($appointment->status !== Appointment::STATUS_SCHEDULED) {
                 abort(404);
             }
 
-            $service = Service::query()->findOrFail($appointment->service_id);
-            $endsAt = $startsAt->copy()->addMinutes((int) $service->duration_minutes);
+            $barbershop = $appointment->barbershop;
+            abort_unless($appointment->barbershop_id === $barbershop->id, 404);
+            $barberId = $targetBarber?->id ?? $appointment->barber_id;
+            $barber = $lockedBarbers->get($barberId);
+            abort_unless($barber !== null, 404);
+            $service = $barbershop->services()->whereKey($appointment->service_id)->firstOrFail();
+            $durationMinutes = $preserveDuration
+                ? (int) $appointment->starts_at->diffInMinutes($appointment->ends_at)
+                : (int) $service->duration_minutes;
+            $endsAt = $startsAt->copy()->addMinutes($durationMinutes);
+
+            if ($targetBarber !== null && ! $barber->services()->whereKey($service->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'barber_id' => ['El barbero seleccionado no ofrece este servicio.'],
+                ]);
+            }
 
             $this->validate(
-                $appointment->barbershop,
+                $barbershop,
                 $barber,
                 $service,
                 $appointment->customer,
@@ -73,7 +105,7 @@ class AppointmentScheduler
                 $requireFutureStart,
             );
 
-            $appointment->update(['starts_at' => $startsAt, 'ends_at' => $endsAt]);
+            $appointment->update(['barber_id' => $barber->id, 'starts_at' => $startsAt, 'ends_at' => $endsAt]);
 
             return $appointment;
         });
