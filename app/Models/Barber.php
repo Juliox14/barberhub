@@ -50,7 +50,7 @@ class Barber extends Model
 
     public function services(): BelongsToMany
     {
-        return $this->belongsToMany(Service::class);
+        return $this->belongsToMany(Service::class)->withPivot('price_override');
     }
 
     public function availabilities(): HasMany

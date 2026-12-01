@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\Barbershop;
+use App\Models\Membership;
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateTenantSettingsRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        $barbershop = $this->route('barbershop');
+        $user = $this->user();
+
+        return $barbershop instanceof Barbershop
+            && $user !== null
+            && ($user->is_platform_admin || $user->memberships()
+                ->where('barbershop_id', $barbershop->id)
+                ->where('status', Membership::STATUS_ACTIVE)
+                ->whereIn('role', [Membership::ROLE_OWNER, Membership::ROLE_ADMIN])
+                ->exists());
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        return [
+            'barbers_can_edit_service_prices' => ['sometimes', 'boolean'],
+        ];
+    }
+}

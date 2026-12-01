@@ -25,11 +25,26 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'latitude',
     'longitude',
     'google_maps_embed_url',
+    'barbers_can_edit_service_prices',
 ])]
 class Barbershop extends Model
 {
     /** @use HasFactory<BarbershopFactory> */
     use HasFactory;
+
+    protected $attributes = [
+        'barbers_can_edit_service_prices' => false,
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'barbers_can_edit_service_prices' => 'boolean',
+        ];
+    }
 
     public const STATUS_ACTIVE = 'active';
 

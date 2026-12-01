@@ -15,7 +15,12 @@
                         <input id="service-{{ $service->id }}" name="service_ids[]" type="checkbox" value="{{ $service->id }}" @checked(in_array($service->id, old('service_ids', $barber->services->modelKeys()))) class="mt-1 rounded border-barvelio-border bg-barvelio-surface text-barvelio-gold-soft focus:ring-barvelio-gold">
                         <span class="min-w-0">
                             <span class="block font-semibold text-barvelio-ivory">{{ $service->name }}</span>
-                            <span class="block text-sm text-barvelio-subtle">{{ $service->description ?: 'Sin descripción' }} · ${{ number_format((float) $service->price, 2) }} · {{ $service->duration_minutes }} min</span>
+                            <span class="block text-sm text-barvelio-subtle">{{ $service->description ?: 'Sin descripción' }} · Precio base: ${{ number_format((float) $service->price, 2) }} · {{ $service->duration_minutes }} min</span>
+                            @if ($canEditServicePrices && $barber->services->contains('id', $service->id))
+                                <span id="service-price-label-{{ $service->id }}" class="mt-3 block text-sm font-semibold text-barvelio-muted">Precio personal (opcional)</span>
+                                <input id="service-price-{{ $service->id }}" name="service_prices[{{ $service->id }}]" type="number" inputmode="decimal" aria-labelledby="service-price-label-{{ $service->id }}" min="0" max="999999.99" step="0.01" value="{{ old('service_prices.'.$service->id, $barber->services->firstWhere('id', $service->id)?->pivot->price_override) }}" placeholder="Usar precio base" class="mt-1 block min-h-11 w-full max-w-xs rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
+                                @error('service_prices.'.$service->id)<span class="mt-1 block text-sm text-rose-300">{{ $message }}</span>@enderror
+                            @endif
                             @unless ($service->active)
                                 <span class="mt-1 block text-xs text-barvelio-gold-soft">Servicio inactivo</span>
                             @endunless

@@ -26,6 +26,7 @@ use App\Http\Controllers\TenantReportController;
 use App\Http\Controllers\TenantSelectorController;
 use App\Http\Controllers\TenantServiceCategoryController;
 use App\Http\Controllers\TenantServiceController;
+use App\Http\Controllers\TenantSettingsController;
 use App\Http\Middleware\EnsureModuleAvailable;
 use Illuminate\Support\Facades\Route;
 
@@ -83,6 +84,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::put('/barbers/{barber}/services', [TenantBarberServiceController::class, 'update'])->name('tenant.barber-services.update');
         });
         Route::middleware(EnsureModuleAvailable::class.':services')->group(function (): void {
+            Route::get('/settings', [TenantSettingsController::class, 'edit'])->name('tenant.settings.edit');
+            Route::put('/settings', [TenantSettingsController::class, 'update'])->name('tenant.settings.update');
             Route::get('/services', [TenantServiceController::class, 'index'])->name('tenant.services.index');
             Route::post('/services', [TenantServiceController::class, 'store'])->name('tenant.services.store');
             Route::put('/services/{service}', [TenantServiceController::class, 'update'])->name('tenant.services.update');
