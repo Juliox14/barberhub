@@ -47,8 +47,8 @@ Evita sobrediseñar la interfaz: no quiero sombras exageradas, gradientes, tarje
 Valida visualmente el resultado con uno y varios barberos, citas consecutivas, servicios de corta duración y diferentes tamaños de pantalla. Conserva las pruebas existentes y ejecuta las regresiones correspondientes. Te deje referencias visuales en references
 
 ## Tasks
-- T1 | S1-S6 | bounded gentle-ai-worker (context backstop), private agenda UI and tests | in_progress | commit pending
-- T2 | S7 | parent + read-only explorer for references/browser evidence; regressions and visual attempt | pending | browser availability being reassessed
+- T1 | S1-S6 | bounded worker + parent structural readback and focused correction | done | `984831b`; final18JS/108PHP/1889assertions/build/Blade/diff passed
+- T2 | S7 | parent + read-only explorer; regressions and browser attempt | blocked | awaits browser/automation for actual visual matrix; no scenario visually approved
 
 ## Log
 ### L1 — Original request (verbatim)
@@ -118,3 +118,6 @@ Parent final CSS readback found the working slot and opaque appointment using th
 | Alternate/light appearance | NOT VERIFIED | No alternate tenant-agenda token mode located; no light mode invented |
 
 No screenshots were taken. Reference image inspection is evidence of design intent, not a rendering test. Browser/automation remains unavailable and no installation was authorized. Full visual approval remains blocked; resume with isolated-fixture browser checks when tooling is available. Existing user-owned dirty/untracked files remain untouched/excluded. No push/PR/merge.
+
+### L7 — Local work-unit closure
+`984831b` contains the source, regression tests and task specification, on `feat/operational-agenda`. Only four intended agenda source/test files plus this task file committed; reused calendar icon and reference images unchanged. User-owned tenant-layout/untracked paths remain outside commits. T1 implemented and functionally checked; T2 remains blocked on browser availability. Native review assessment unavailable (package-local-binary-missing), not approved; RDD was separately confirmed off and untouched. Overall visual completion is not claimed.
