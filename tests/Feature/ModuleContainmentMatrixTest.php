@@ -252,12 +252,17 @@ class ModuleContainmentMatrixTest extends TestCase
             $before = $this->protectedState();
             $response = $this->json($method, $url);
             $status = $response->getStatusCode();
-            $this->assertContains($status, in_array($method, ['GET', 'HEAD'], true) ? [200] : [302, 422]);
+            $agendaMutation = in_array($name, ['tenant.appointments.cancel', 'tenant.appointments.complete', 'tenant.appointments.no-show'], true);
+            $this->assertContains($status, in_array($method, ['GET', 'HEAD'], true) || $agendaMutation ? [200] : [302, 422]);
             if (in_array($method, ['GET', 'HEAD'], true)) {
                 $response->assertOk();
             }
             if (in_array($name, ['tenant.members.destroy', 'tenant.appointments.cancel', 'tenant.appointments.complete', 'tenant.appointments.no-show'], true)) {
-                $response->assertRedirect();
+                if ($agendaMutation) {
+                    $response->assertOk()->assertJsonStructure(['message']);
+                } else {
+                    $response->assertRedirect();
+                }
                 $this->assertNotSame($before, $this->protectedState(), $name.' must exercise the normal mutation');
             }
 

@@ -94,29 +94,32 @@ class TenantAppointmentAttendanceTimeTest extends TestCase
         ]);
     }
 
-    public function test_attendance_forms_are_hidden_until_appointment_start_has_passed(): void
+    public function test_agenda_attendance_actions_are_available_only_after_appointment_start_has_passed(): void
     {
         [$barbershop, $owner, $appointment] = $this->appointmentContext(Membership::ROLE_OWNER, '2026-10-05 10:30:00');
         $this->travelTo(Carbon::parse('2026-10-05 10:00:00', $barbershop->timezone));
 
         $this->actingAs($owner)
-            ->get(route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => '2026-10-05'], false))
-            ->assertDontSee('Completar')
-            ->assertDontSee('No asistió')
-            ->assertSee('Cancelar cita')
-            ->assertSee('Reprogramar');
+            ->getJson(route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => '2026-10-05'], false))
+            ->assertOk()
+            ->assertJsonPath('appointments.0.can_complete', false)
+            ->assertJsonPath('appointments.0.can_no_show', false)
+            ->assertJsonPath('appointments.0.can_cancel', true)
+            ->assertJsonPath('appointments.0.can_reschedule', true);
 
         $appointment->update(['starts_at' => '2026-10-05 10:00:00']);
 
-        $this->get(route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => '2026-10-05'], false))
-            ->assertDontSee('Completar')
-            ->assertDontSee('No asistió');
+        $this->getJson(route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => '2026-10-05'], false))
+            ->assertOk()
+            ->assertJsonPath('appointments.0.can_complete', false)
+            ->assertJsonPath('appointments.0.can_no_show', false);
 
         $appointment->update(['starts_at' => '2026-10-05 09:59:59']);
 
-        $this->get(route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => '2026-10-05'], false))
-            ->assertSee('Completar')
-            ->assertSee('No asistió');
+        $this->getJson(route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => '2026-10-05'], false))
+            ->assertOk()
+            ->assertJsonPath('appointments.0.can_complete', true)
+            ->assertJsonPath('appointments.0.can_no_show', true);
     }
 
     /** @return array{0: Barbershop, 1: User, 2: Appointment} */

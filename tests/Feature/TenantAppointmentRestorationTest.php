@@ -98,8 +98,10 @@ class TenantAppointmentRestorationTest extends TestCase
         $this->actingAs($owner)
             ->get(route('tenant.appointments.index', ['barbershop' => $shop, 'date' => '2026-10-05'], false))
             ->assertOk()
-            ->assertSee('05/10/2026 01:00')
-            ->assertSee('05/10/2026 02:00')
+            ->assertViewHas('agenda', fn (array $agenda): bool => $agenda['appointments'][0]['date'] === '2026-10-05'
+                && $agenda['appointments'][0]['start'] === 120
+                && $agenda['appointments'][0]['history'][0]['before_starts_at'] === '2026-10-05 01:00:00'
+                && $agenda['appointments'][0]['history'][0]['after_starts_at'] === '2026-10-05 02:00:00')
             ->assertSee('event='.$event->id, false);
 
         $this->actingAs($owner)

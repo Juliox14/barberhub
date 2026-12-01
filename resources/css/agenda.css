@@ -1,0 +1,50 @@
+.agenda { --agenda-minute: 1.5px; color: var(--bh-foreground); }
+.agenda button:focus-visible, .agenda a:focus-visible, .agenda input:focus-visible, .agenda select:focus-visible { outline: 2px solid var(--bh-gold); outline-offset: 2px; }
+.agenda button:disabled { cursor: not-allowed; opacity: .55; }
+.agenda-control { min-height: 2.75rem; border: 1px solid var(--bh-border); border-radius: .5rem; padding: .5rem .75rem; background: var(--bh-surface-muted); color: var(--bh-foreground); font-size: .875rem; }
+.agenda-control:hover { border-color: var(--bh-subtle); }
+.agenda-primary { background: var(--bh-gold); color: var(--bh-gold-ink); font-weight: 700; }
+.agenda-primary:hover { background: var(--bh-gold-soft); }
+.agenda-segments { display: inline-flex; padding: .25rem; border: 1px solid var(--bh-border); border-radius: .625rem; background: var(--bh-canvas); }
+.agenda-segments button { min-height: 2.25rem; padding: .375rem .875rem; border-radius: .375rem; color: var(--bh-muted); font-size: .875rem; }
+.agenda-segments button[aria-pressed=true] { background: var(--bh-surface-muted); color: var(--bh-gold-soft); }
+.agenda-scroll { max-height: calc(100dvh - 19rem); min-height: 22rem; overflow: auto; scrollbar-color: var(--bh-border) var(--bh-canvas); overscroll-behavior: contain; position: relative; }
+.agenda-grid { display: grid; grid-template-columns: 4.5rem repeat(var(--agenda-columns), minmax(12rem, 1fr)); min-width: max(100%, calc(4.5rem + var(--agenda-columns) * 12rem)); }
+.agenda-grid__header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.75rem; padding: .625rem; border-right: 1px solid var(--bh-border); border-bottom: 1px solid var(--bh-border); background: var(--bh-surface); font-size: .875rem; font-weight: 600; }
+.agenda-grid__corner { left: 0; z-index: 30; }
+.agenda-grid__times { position: sticky; left: 0; z-index: 15; background: var(--bh-surface); border-right: 1px solid var(--bh-border); }
+.agenda-grid__time { position: absolute; inset-inline: 0; padding: .125rem .5rem; text-align: right; color: var(--bh-subtle); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.agenda-grid__column { position: relative; border-right: 1px solid var(--bh-border); background: var(--bh-canvas); }
+.agenda-grid__slot { display: block; width: 100%; height: 22.5px; border-bottom: 1px solid rgb(189 182 170 / 6%); background: var(--bh-surface); }
+.agenda-grid__slot:nth-child(4n) { border-bottom-color: var(--bh-border); }
+.agenda-grid__slot[data-working=false] { background: var(--bh-canvas); }
+.agenda-grid__slot:disabled { opacity: 1 !important; }
+.agenda-grid__slot:not(:disabled):hover, .agenda-grid__slot[data-droppable=true]:hover { background: rgb(var(--bh-gold-rgb) / 12%); }
+.agenda-block { position: absolute; inset-inline: .25rem; z-index: 5; display: flex; flex-direction: column; gap: .125rem; overflow: hidden; border: 1px solid var(--bh-border); border-left: 3px solid var(--bh-gold); border-radius: .375rem; padding: .25rem .5rem; text-align: left; background: var(--bh-surface-muted); color: var(--bh-foreground); font-size: .75rem; line-height: 1.25; }
+.agenda-block:hover { filter: brightness(1.15); z-index: 10; }
+.agenda-block span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.agenda-block[data-status=scheduled], .agenda-status[data-status=scheduled] { border-left-color: #d6ad61; background-color: #302a1e; color: #f0d6a0; }
+.agenda-block[data-status=completed], .agenda-status[data-status=completed] { border-left-color: #7dab92; background-color: #1c2c24; color: #b3d8c3; }
+.agenda-block[data-status=cancelled], .agenda-status[data-status=cancelled] { border-left-color: #b77979; background-color: #302222; color: #e0b4b4; }
+.agenda-block[data-status=no_show], .agenda-status[data-status=no_show] { border-left-color: #9b9b9b; background-color: #292929; color: #d1d1d1; }
+.agenda-status { display: inline-block; width: fit-content; border-radius: .25rem; padding: .25rem .5rem; font-size: .75rem; font-weight: 500; }
+.agenda-now { position: absolute; z-index: 12; inset-inline: 0; height: 2px; background: var(--bh-gold-soft); pointer-events: none; }
+.agenda-now::before { content: ''; position: absolute; left: 0; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--bh-gold-soft); }
+.agenda-week { display: grid; grid-template-columns: repeat(7,minmax(11rem,1fr)); min-width: 77rem; min-height: 25rem; }
+.agenda-week__day { padding: .75rem; border-right: 1px solid var(--bh-border); }
+.agenda-week__day .agenda-block { position: static; width: 100%; min-height: 6.5rem; margin-top: .75rem; }
+.agenda-list-row { display: grid; grid-template-columns: 7rem minmax(0, 1fr) minmax(7rem, .6fr) 5rem 7rem 2rem; gap: 1rem; align-items: center; padding: 1rem 1.25rem; width: 100%; border-bottom: 1px solid var(--bh-border); text-align: left; font-size: .875rem; }
+.agenda-list-row:hover { background: var(--bh-surface-muted); }
+.agenda-feedback { position: fixed; z-index: 80; bottom: 1rem; left: 50%; transform: translateX(-50%); width: min(36rem, calc(100% - 2rem)); border: 1px solid var(--bh-border); border-radius: .625rem; padding: 1rem; background: var(--bh-surface-muted); box-shadow: 0 6px 24px rgb(0 0 0 / 25%); }
+.agenda-skeleton { position: absolute; inset: 0; z-index: 35; display: grid; gap: 1rem; padding: 2rem; background: var(--bh-surface); opacity: .92; pointer-events: auto; }
+.agenda-skeleton span { height: 3rem; border-radius: .5rem; background: var(--bh-surface-muted); animation: agenda-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes agenda-pulse { to { opacity: .35; } }
+@media (max-width: 639px) {
+    .agenda-scroll { max-height: calc(100dvh - 23rem); min-height: 20rem; }
+    .agenda-list-row { grid-template-columns: 4.5rem minmax(0,1fr) auto; gap: .5rem; padding: 1rem; }
+    .agenda-list-row .agenda-list-barber { grid-column: 2; }
+    .agenda-list-row .agenda-list-duration { grid-column: 1; grid-row: 2; }
+    .agenda-list-row .agenda-status { grid-column: 3; grid-row: 1 / span 2; max-width: 6rem; white-space: normal; }
+    .agenda-list-row .agenda-list-more { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .agenda-skeleton span { animation: none; } }

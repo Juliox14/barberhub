@@ -51,8 +51,9 @@ class TenantAppointmentManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Agenda')
             ->assertSee('Cliente de hoy')
-            ->assertSee('datetime="2026-10-05T10:00:00"', false)
-            ->assertSee('>10:00</time>', false)
+            ->assertViewHas('agenda', fn (array $agenda): bool => $agenda['appointments'][0]['starts_at'] === '2026-10-05T10:00'
+                && $agenda['appointments'][0]['start'] === 600
+                && $agenda['appointments'][0]['end'] === 630)
             ->assertViewHas('appointments', fn ($appointments): bool => $appointments->count() === 1
                 && $appointments->first()->customer_id === $customer->id)
             ->assertSee($service->name)

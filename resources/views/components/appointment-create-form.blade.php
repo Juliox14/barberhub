@@ -1,16 +1,16 @@
-@props(['barbershop', 'date', 'canManageAppointments', 'barbers', 'services', 'customers', 'selectedBarberId' => null])
+@props(['barbershop', 'date', 'canManageAppointments', 'barbers', 'services', 'customers', 'selectedBarberId' => null, 'agenda' => false])
 
 @php
     $selectedCustomerId = old('form_context') === 'create-appointment' ? (string) old('customer_id', '') : '';
 @endphp
 
-<form id="appointment-create" x-data="{ customerId: @js($selectedCustomerId), barberId: @js(old('form_context') === 'create-appointment' ? old('barber_id', $selectedBarberId) : $selectedBarberId), serviceId: @js(old('form_context') === 'create-appointment' ? old('service_id', '') : ''), startsAt: @js(old('form_context') === 'create-appointment' ? old('starts_at', $date.'T09:00') : $date.'T09:00') }" method="POST" action="{{ route('tenant.appointments.store', $barbershop) }}" class="space-y-5">
+<form id="appointment-create" x-data="{ customerId: @js($selectedCustomerId), barberId: @js(old('form_context') === 'create-appointment' ? old('barber_id', $selectedBarberId) : $selectedBarberId), serviceId: @js(old('form_context') === 'create-appointment' ? old('service_id', '') : ''), startsAt: @js(old('form_context') === 'create-appointment' ? old('starts_at', $date.'T09:00') : $date.'T09:00') }" @if ($agenda) x-on:agenda-create-prefill.window="barberId = String($event.detail.barberId || ''); serviceId = ''; startsAt = $event.detail.startsAt" @endif method="POST" action="{{ route('tenant.appointments.store', $barbershop) }}" class="space-y-5">
     @csrf
     <input type="hidden" name="form_context" value="create-appointment">
     @if ($canManageAppointments)
         <div>
             <label for="barber_id" class="mb-2 block text-sm font-semibold text-barvelio-muted">Barbero</label>
-            <select id="barber_id" name="barber_id" x-model="barberId" x-on:change="serviceId = ''; startsAt = '{{ $date }}T09:00'" required class="block min-h-11 w-full rounded-lg border border-barvelio-border bg-barvelio-dark px-3 py-2 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
+            <select id="barber_id" name="barber_id" x-model="barberId" x-on:change="serviceId = ''; @unless ($agenda) startsAt = '{{ $date }}T09:00' @endunless" required class="block min-h-11 w-full rounded-lg border border-barvelio-border bg-barvelio-dark px-3 py-2 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
                 <option value="">Seleccionar barbero</option>
                 @foreach ($barbers as $barberOption)
                     <option value="{{ $barberOption->id }}" @selected(old('form_context') === 'create-appointment' && (string) old('barber_id') === (string) $barberOption->id)>{{ $barberOption->display_name }}</option>

@@ -67,7 +67,10 @@ class AppointmentHistoryPresentationTest extends TestCase
             ->assertSee('Cita completada')
             ->assertSee('Valor anterior')
             ->assertSee('Valor actual')
-            ->assertSee('05/10/2026')
+            ->assertViewHas('agenda', fn (array $agenda): bool => $agenda['appointments'][0]['history'][0]['before_starts_at'] === '2026-10-05 10:00:00'
+                && $agenda['appointments'][0]['history'][0]['after_starts_at'] === '2026-10-05 11:00:00'
+                && $agenda['appointments'][0]['history'][0]['before_status'] === Appointment::STATUS_SCHEDULED
+                && $agenda['appointments'][0]['history'][0]['after_status'] === Appointment::STATUS_COMPLETED)
             ->assertSee('event='.$event->id, false)
             ->assertDontSee('>completed<', false);
 

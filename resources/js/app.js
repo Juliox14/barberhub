@@ -1,6 +1,8 @@
 
 
 import Alpine from 'alpinejs';
+import { createAgenda } from './agenda.js';
+import '../css/agenda.css';
 import '../css/tenant-branding.css';
 import '../css/public-booking.css';
 import { createTenantBrandingEditor } from './tenant-branding.js';
@@ -11,6 +13,7 @@ import { initializeRecaptchaModal } from './recaptcha-modal.js';
 
 window.Alpine = Alpine;
 
+Alpine.data('operationalAgenda', createAgenda);
 Alpine.data('platformSidebar', createPlatformSidebar);
 Alpine.data('tenantBrandingEditor', (initial, drafts) => createTenantBrandingEditor({ initial, drafts }));
 Alpine.start();
