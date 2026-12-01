@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['barbershop_id', 'barber_id', 'service_id', 'customer_id', 'starts_at', 'ends_at', 'status'])]
+#[Fillable(['barbershop_id', 'barber_id', 'service_id', 'customer_id', 'starts_at', 'ends_at', 'status', 'price'])]
 class Appointment extends Model
 {
     /** @use HasFactory<AppointmentFactory> */
@@ -30,6 +30,7 @@ class Appointment extends Model
     protected function casts(): array
     {
         return [
+            'price' => 'decimal:2',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
         ];

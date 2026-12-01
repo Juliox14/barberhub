@@ -13,24 +13,35 @@ use Illuminate\Validation\ValidationException;
 
 class AppointmentScheduler
 {
+    public function __construct(private ServicePriceResolver $priceResolver) {}
+
     public function schedule(
         Barbershop $barbershop,
         Barber $barber,
         Service $service,
         ?Customer $customer,
         CarbonInterface $startsAt,
+        ?string $expectedPrice = null,
     ): Appointment {
         $endsAt = $startsAt->copy()->addMinutes((int) $service->duration_minutes);
 
-        return DB::transaction(function () use ($barbershop, $barber, $service, $customer, $startsAt, $endsAt): Appointment {
+        return DB::transaction(function () use ($barbershop, $barber, $service, $customer, $startsAt, $endsAt, $expectedPrice): Appointment {
             $barber = Barber::query()->whereKey($barber->id)->lockForUpdate()->firstOrFail();
             $this->validate($barbershop, $barber, $service, $customer, $startsAt, $endsAt);
+            $price = $this->priceResolver->resolve($barbershop, $barber, $service);
+
+            if ($expectedPrice !== null && $price !== $expectedPrice) {
+                throw ValidationException::withMessages([
+                    'slot' => ['El precio del servicio cambió. Revisa un nuevo resumen antes de confirmar.'],
+                ]);
+            }
 
             return Appointment::create([
                 'barbershop_id' => $barbershop->id,
                 'barber_id' => $barber->id,
                 'service_id' => $service->id,
                 'customer_id' => $customer?->id,
+                'price' => $price,
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,
                 'status' => Appointment::STATUS_SCHEDULED,

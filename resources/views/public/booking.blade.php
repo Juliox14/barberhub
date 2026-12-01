@@ -46,9 +46,9 @@
                                 <h3>{{ $group['name'] }}</h3>
                                 @foreach ($group['services'] as $item)
                                     <label class="bh-public-choice bh-public-service">
-                                        <input type="radio" name="service_id" value="{{ $item->id }}" data-service-name="{{ $item->name }}" data-service-price="{{ $item->price }}" data-service-duration="{{ $item->duration_minutes }}" @checked($service?->id === $item->id) required>
+                                        <input type="radio" name="service_id" value="{{ $item->id }}" data-service-name="{{ $item->name }}" data-service-price="{{ $item->effective_price }}" data-service-duration="{{ $item->duration_minutes }}" @checked($service?->id === $item->id) required>
                                         <span class="bh-public-service__details"><strong>{{ $item->name }}</strong>@if ($item->description)<small>{{ $item->description }}</small>@endif<small>{{ $item->duration_minutes }} min</small></span>
-                                        <span class="bh-public-service__price">{{ $item->price }}</span>
+                                        <span class="bh-public-service__price">{{ $item->effective_price }}</span>
                                     </label>
                                 @endforeach
                             @endforeach
@@ -103,7 +103,7 @@
                     <div>
                         <dt>Servicio</dt>
                         <dd><strong data-booking-service>{{ $service?->name ?? 'Elige un servicio' }}</strong><small data-booking-duration>{{ $service ? $service->duration_minutes.' min' : '—' }}</small></dd>
-                        <dd class="bh-public-preview__price" data-booking-price>{{ $service?->price ?? '—' }}</dd>
+                        <dd class="bh-public-preview__price" data-booking-price>{{ $service?->effective_price ?? '—' }}</dd>
                     </div>
                     <div>
                         <dt>Horario</dt>
@@ -137,14 +137,14 @@
                     @else
                         <p class="bh-public-help">Tu correo ya está verificado.</p>
                     @endunless
-                    <div class="bh-public-total"><span>Precio del servicio</span><strong data-booking-price>{{ $service?->price ?? '—' }}</strong></div>
+                    <div class="bh-public-total"><span>Precio del servicio</span><strong data-booking-price>{{ $service?->effective_price ?? '—' }}</strong></div>
                     <button type="submit" class="bh-public-button" data-slot-submit @disabled(empty($slots) || ! $verifiedAccount)>Confirmar reserva</button>
                     <p class="bh-public-help">Revisarás los detalles antes de confirmar tu cita.</p>
                 </form>
             </aside>
         </div>
         <nav class="bh-public-mobile-bar" aria-label="Continuar con la reserva">
-            <div><strong data-booking-price>{{ $service?->price ?? '—' }}</strong><span data-booking-time>Elige un horario</span><small data-booking-service>{{ $service?->name ?? 'Elige un servicio' }}</small></div>
+            <div><strong data-booking-price>{{ $service?->effective_price ?? '—' }}</strong><span data-booking-time>Elige un horario</span><small data-booking-service>{{ $service?->name ?? 'Elige un servicio' }}</small></div>
             <div class="bh-public-wizard-actions">
                 <button type="button" class="bh-public-button bh-public-button--secondary" data-wizard-back hidden>Volver</button>
                 <button type="button" class="bh-public-button" data-wizard-next hidden>Continuar</button>

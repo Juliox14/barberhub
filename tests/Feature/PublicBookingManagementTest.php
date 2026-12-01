@@ -122,6 +122,7 @@ class PublicBookingManagementTest extends TestCase
     public function test_valid_signed_customer_reschedule_keeps_original_resources_and_records_history(): void
     {
         [$shop, $appointment] = $this->appointmentContext();
+        $appointment->update(['price' => '26.75']);
         $this->travelTo('2026-10-04 08:00:00 UTC');
         $url = URL::signedRoute('public.booking.management.reschedule', [$shop, $appointment]);
 
@@ -135,6 +136,7 @@ class PublicBookingManagementTest extends TestCase
             'barber_id' => $appointment->barber_id, 'service_id' => $appointment->service_id,
             'customer_id' => $appointment->customer_id, 'starts_at' => '2026-10-05 11:00:00',
             'ends_at' => '2026-10-05 11:30:00', 'status' => Appointment::STATUS_SCHEDULED,
+            'price' => '26.75',
         ]);
         $this->assertDatabaseHas('appointment_events', [
             'appointment_id' => $appointment->id, 'actor_kind' => 'guest', 'actor_user_id' => null,
@@ -451,6 +453,7 @@ class PublicBookingManagementTest extends TestCase
     public function test_customer_cancel_requires_signed_action_and_records_history(): void
     {
         [$shop, $appointment] = $this->appointmentContext();
+        $appointment->update(['price' => '26.75']);
         $this->travelTo('2026-10-04 08:00:00 UTC');
         $action = URL::signedRoute('public.booking.management.cancel', [$shop, $appointment]);
 
@@ -458,7 +461,7 @@ class PublicBookingManagementTest extends TestCase
             ->assertRedirect(PublicBookingManagement::url($shop, $appointment))
             ->assertSessionHas('status', 'Tu cita fue cancelada.');
 
-        $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'status' => Appointment::STATUS_CANCELLED]);
+        $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'status' => Appointment::STATUS_CANCELLED, 'price' => '26.75']);
         $this->assertDatabaseHas('appointment_events', [
             'appointment_id' => $appointment->id, 'actor_kind' => 'guest', 'event_kind' => Appointment::STATUS_CANCELLED,
             'before_status' => Appointment::STATUS_SCHEDULED, 'after_status' => Appointment::STATUS_CANCELLED,

@@ -21,6 +21,7 @@ class BarberAppointmentLifecycleTest extends TestCase
     {
         $this->travelTo('2026-10-04 08:00:00 America/Mexico_City');
         [$barbershop, $user, $barber, $service, $appointment] = $this->appointmentContext();
+        $appointment->update(['price' => '18.50']);
 
         $this->actingAs($user)
             ->put(route('tenant.appointments.reschedule', [$barbershop, $appointment], false), [
@@ -39,6 +40,7 @@ class BarberAppointmentLifecycleTest extends TestCase
             'starts_at' => '2026-10-05 11:00:00',
             'ends_at' => '2026-10-05 11:30:00',
             'status' => Appointment::STATUS_SCHEDULED,
+            'price' => '18.50',
         ]);
     }
 
@@ -52,6 +54,7 @@ class BarberAppointmentLifecycleTest extends TestCase
             ['no-show', Appointment::STATUS_NO_SHOW],
         ] as [$action, $status]) {
             [$barbershop, $user, , , $appointment] = $this->appointmentContext();
+            $appointment->update(['price' => '21.00']);
 
             $this->actingAs($user)
                 ->post(route("tenant.appointments.{$action}", [$barbershop, $appointment], false))
@@ -62,6 +65,7 @@ class BarberAppointmentLifecycleTest extends TestCase
                 'status' => $status,
                 'starts_at' => '2026-10-05 10:00:00',
                 'ends_at' => '2026-10-05 10:30:00',
+                'price' => '21.00',
             ]);
         }
     }

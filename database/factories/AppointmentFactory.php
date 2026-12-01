@@ -30,6 +30,7 @@ class AppointmentFactory extends Factory
             'barber_id' => Barber::factory(),
             'service_id' => Service::factory(),
             'customer_id' => null,
+            'price' => null,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             'status' => Appointment::STATUS_SCHEDULED,
