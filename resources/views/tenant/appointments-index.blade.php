@@ -1,16 +1,33 @@
 <x-tenant-layout :barbershop="$barbershop" :role-label="$roleLabel" active-page="appointments" :can-manage-members="$canManageMembers">
-    <div class="agenda" x-data="operationalAgenda(@js($agenda), @js(route('tenant.appointments.index', $barbershop)))" x-bind:style="{ '--agenda-minute': pixelOffset(1) + 'px' }" x-on:keydown.escape.window="dragging = null; if (filtersOpen) closeFilters()">
+    @php
+        $agendaSortHref = static function (string $column) use ($barbershop, $date, $agenda, $sortState): string {
+            $direction = $sortState['sort'] === $column && $sortState['direction'] === 'asc' ? 'desc' : 'asc';
+            $parameters = array_filter([
+                'barbershop' => $barbershop,
+                'date' => $date,
+                'view' => request()->query('view'),
+                'barber_id' => request()->query('barber_id'),
+                'service_id' => request()->query('service_id'),
+                'status' => request()->query('status'),
+                'sort' => $column,
+                'direction' => $direction,
+            ], static fn ($value): bool => $value !== null && $value !== '');
+
+            return route('tenant.appointments.index', $parameters, false);
+        };
+    @endphp
+    <div class="agenda" x-bind:data-view="view" x-data="operationalAgenda(@js($agenda), @js(route('tenant.appointments.index', $barbershop)))" x-bind:style="{ '--agenda-minute': pixelOffset(1) + 'px' }" x-on:keydown.escape.window="dragging = null; if (filtersOpen) closeFilters()">
         <header class="agenda-header">
             <div class="agenda-heading">
-                <h1 class="text-2xl font-semibold tracking-tight text-barvelio-ivory">Agenda</h1>
+                <h1 class="text-2xl font-semibold tracking-tight text-barvelio-ivory" x-text="title">Agenda</h1>
                 <p class="mt-1 text-xs text-barvelio-subtle">Tu jornada, de un vistazo.</p>
             </div>
-            <section aria-label="Resumen del día seleccionado" class="agenda-metrics">
-                <div class="agenda-metric"><strong x-text="data.metrics.total">{{ $agenda['metrics']['total'] }}</strong><span>Citas del día</span></div>
-                <div class="agenda-metric"><strong x-text="data.metrics.completed">{{ $agenda['metrics']['completed'] }}</strong><span>Completadas</span></div>
-                <div class="agenda-metric">
+            <section aria-label="Resumen del día seleccionado" x-bind:aria-label="view === 'week' ? 'Resumen de la semana seleccionada' : 'Resumen del día seleccionado'" class="agenda-metrics">
+                <div class="agenda-metric"><strong x-text="data.metrics.total">{{ $agenda['metrics']['total'] }}</strong><span x-text="view === 'week' ? 'Citas de la semana' : 'Citas del día'">Citas del día</span></div>
+                <div class="agenda-metric"><strong x-text="data.metrics.completed">{{ $agenda['metrics']['completed'] }}</strong><span x-text="view === 'week' ? 'Completadas en la semana' : 'Completadas'">Completadas</span></div>
+                <div class="agenda-metric" x-show="!(view === 'day' && singleBarberDay)" x-cloak>
                     <strong x-text="data.metrics.occupancy + '%'">{{ $agenda['metrics']['occupancy'] }}%</strong>
-                    <span class="agenda-metric__help" x-data="{ helpOpen: false }" x-on:mouseenter="helpOpen = true" x-on:mouseleave="if (!$el.matches(':focus')) helpOpen = false" x-on:focus="helpOpen = true" x-on:blur="helpOpen = false" x-on:keydown.escape.stop="helpOpen = false" tabindex="0" aria-describedby="agenda-occupancy-help">Ocupación<span id="agenda-occupancy-help" class="agenda-metric__tooltip" role="tooltip" x-show="helpOpen" x-cloak>Tiempo de citas programadas y completadas dentro de la disponibilidad del día. No cambia con los filtros de servicio o estado.</span></span>
+                    <span class="agenda-metric__help" x-data="{ helpOpen: false }" x-on:mouseenter="helpOpen = true" x-on:mouseleave="if (!$el.matches(':focus')) helpOpen = false" x-on:focus="helpOpen = true" x-on:blur="helpOpen = false" x-on:keydown.escape.stop="helpOpen = false" tabindex="0" aria-describedby="agenda-occupancy-help">Ocupación<span id="agenda-occupancy-help" class="agenda-metric__tooltip" role="tooltip" x-show="helpOpen" x-cloak x-text="view === 'week' ? 'Tiempo de citas programadas y completadas dentro de los horarios efectivos de la semana. No cambia con los filtros de servicio o estado.' : 'Tiempo de citas programadas y completadas dentro de la disponibilidad del periodo. No cambia con los filtros de servicio o estado.'">Tiempo de citas programadas y completadas dentro de la disponibilidad del día. No cambia con los filtros de servicio o estado.</span></span>
                 </div>
             </section>
             @if ($canCreateAppointments)
@@ -73,10 +90,11 @@
                 </div>
             </div>
 
-            <div class="agenda-legend" x-show="view === 'day'" aria-label="Leyenda del calendario">
+            <div class="agenda-legend" x-show="view === 'day' || view === 'week'" aria-label="Leyenda del calendario">
                 <span><i class="agenda-legend__swatch" aria-hidden="true"></i>Disponible</span>
+                <span x-show="view === 'week'"><i class="agenda-legend__swatch agenda-legend__swatch--partial" aria-hidden="true"></i>Disponibilidad parcial</span>
                 <span><i class="agenda-legend__swatch agenda-legend__swatch--off" aria-hidden="true"></i>No disponible</span>
-                <span x-show="showNow"><i class="agenda-legend__swatch agenda-legend__swatch--now" aria-hidden="true"></i>Hora actual</span>
+                <span x-show="view === 'week' ? (weekDays.some(day => day.date === data.today) && nowWithinRange) : showNow"><i class="agenda-legend__swatch agenda-legend__swatch--now" aria-hidden="true"></i><span x-text="'Hora actual · ' + time(nowMinute)">Hora actual</span></span>
                 <span class="ml-auto hidden sm:inline" title="También puedes abrir una cita para cambiar su horario desde los detalles.">Arrastra una cita para reprogramar</span>
             </div>
             <div class="agenda-scroll" x-ref="calendar" x-bind:aria-busy="loading" aria-label="Calendario de citas" tabindex="0">
@@ -94,7 +112,7 @@
                         <div x-show="view === 'day' && visibleBarbers.length" class="agenda-grid" x-bind:style="{ '--agenda-columns': visibleBarbers.length }">
                             <div class="agenda-grid__header agenda-grid__corner">Hora</div>
                             <template x-for="barberColumn in visibleBarbers" :key="barberColumn.id">
-                                <div class="agenda-grid__header agenda-grid__barber" x-bind:title="barberDaySummary(barberColumn) + ' · Ocupación programada: ' + barberMetrics(selectedDay, barberColumn.id).occupancy + '% de la ventana efectiva, según citas programadas activas'">
+                                <div class="agenda-grid__header agenda-grid__barber" x-bind:data-single="singleBarberDay" x-bind:title="barberDaySummary(barberColumn) + (singleBarberDay ? '' : ' · Ocupación programada: ' + barberMetrics(selectedDay, barberColumn.id).occupancy + '% de la ventana efectiva, según citas programadas activas')">
                                     <div class="agenda-grid__barber-person">
                                         <template x-if="barberColumn.avatar"><img x-bind:src="barberColumn.avatar" alt="" class="h-8 w-8 rounded-full object-cover"></template>
                                         <template x-if="!barberColumn.avatar"><span class="bh-user-avatar" aria-hidden="true" x-text="barberColumn.name.slice(0, 1)"></span></template>
@@ -113,56 +131,80 @@
                             <template x-for="barberColumn in visibleBarbers" :key="barberColumn.id">
                                 <div class="agenda-grid__column" x-bind:style="{ height: calendarHeight + 'px' }">
                                     <template x-for="minute in slots" :key="minute">
-                                        <button type="button" class="agenda-grid__slot" x-bind:data-boundary="minute % 60 === 0 ? 'hour' : minute % 30 === 0 ? 'half' : 'quarter'" x-bind:data-working="working(data.days[0], barberColumn.id, minute)" x-bind:data-droppable="dragging && available(data.days[0], barberColumn.id, minute, dragging)" x-bind:disabled="!data.permissions.create || (!dragging && !available(data.days[0], barberColumn.id, minute)) || saving" x-bind:aria-label="time(minute) + ' · ' + barberColumn.name + (available(data.days[0], barberColumn.id, minute) ? ' · Crear cita' : ' · No disponible')" x-bind:title="time(minute) + (working(data.days[0], barberColumn.id, minute) ? ' · Horario laboral' : ' · No laboral / barbero no disponible')" data-slide-over-trigger x-on:click="createAt(data.days[0], barberColumn.id, minute)" x-on:dragover.prevent x-on:drop="drop($event, data.days[0], barberColumn.id, minute)"><span class="agenda-slot-hint" aria-hidden="true">+ Crear cita</span></button>
+                                        <button type="button" class="agenda-grid__slot" x-bind:data-boundary="minute % 60 === 0 ? 'hour' : minute % 30 === 0 ? 'half' : 'quarter'" x-bind:data-working="working(data.days[0], barberColumn.id, minute)" x-bind:data-past="slotPast(data.days[0], minute)" x-bind:data-droppable="dragging && available(data.days[0], barberColumn.id, minute, dragging)" x-bind:disabled="!data.permissions.create || (!dragging && !available(data.days[0], barberColumn.id, minute)) || saving" x-bind:aria-label="time(minute) + ' · ' + barberColumn.name + (available(data.days[0], barberColumn.id, minute) ? ' · Crear cita' : ' · No disponible')" x-bind:title="time(minute) + (working(data.days[0], barberColumn.id, minute) ? ' · Horario laboral' : ' · No laboral / barbero no disponible')" data-slide-over-trigger x-on:click="createAt(data.days[0], barberColumn.id, minute)" x-on:dragover.prevent x-on:drop="drop($event, data.days[0], barberColumn.id, minute)"><span class="agenda-slot-hint" aria-hidden="true">+ Crear cita</span></button>
                                     </template>
                                     <template x-for="item in appointmentsFor(date, barberColumn.id)" :key="item.id">
-                                        <button type="button" class="agenda-block" x-bind:data-status="item.status" x-bind:data-compact="item.duration_minutes < 30" x-bind:data-roomy="item.duration_minutes >= 45" x-bind:data-selected="selectedId === item.id" x-bind:data-dragging="dragging === item.id" x-bind:style="style(item)" x-bind:draggable="item.can_reschedule && !saving" x-on:dragstart="startDrag($event, item)" x-on:dragend="dragging = null" x-bind:aria-label="appointmentLabel(item)" x-bind:title="appointmentLabel(item)" data-slide-over-trigger x-on:click="open(item)">
+                                        <button type="button" class="agenda-block" x-bind:data-status="item.status" x-bind:data-compact="item.duration_minutes < 30" x-bind:data-roomy="item.duration_minutes >= 45" x-bind:data-selected="selectedId === item.id" x-bind:data-dragging="dragging === item.id" x-bind:data-expired="expiredScheduled(item)" x-bind:style="style(item)" x-bind:draggable="item.can_reschedule && !saving" x-on:dragstart="startDrag($event, item)" x-on:dragend="dragging = null" x-bind:aria-label="appointmentLabel(item)" x-bind:title="appointmentLabel(item)" data-slide-over-trigger x-on:click="open(item)">
                                             <span class="agenda-block__meta" x-show="item.duration_minutes >= 30">
                                                 <span class="agenda-block__time" x-text="time(item.start) + '–' + time(item.end)"></span>
                                                 <span class="agenda-block__state"><span class="agenda-block__state-label" x-text="item.status_label"></span></span>
                                             </span>
                                             <span class="agenda-block__customer" x-text="item.customer_name"></span>
                                             <span class="agenda-block__service" x-show="item.duration_minutes >= 45" x-text="item.service_name + ' · ' + item.duration_minutes + ' min'"></span>
+                                            <span class="agenda-follow-up" x-show="expiredScheduled(item)" x-cloak>Pendiente de resultado</span>
                                         </button>
                                     </template>
-                                    <div class="agenda-now" x-show="showNow" x-bind:style="{ top: pixelOffset(nowMinute - firstMinute) + 'px' }" aria-hidden="true"></div>
+                                    <div class="agenda-now" x-show="showNow" x-bind:style="{ top: pixelOffset(nowMinute - firstMinute) + 'px' }" aria-hidden="true"><span class="agenda-now__label" x-text="time(nowMinute)"></span></div>
                                 </div>
                             </template>
                         </div>
 
-                        <div x-show="view === 'week'" x-cloak class="agenda-week">
-                            <template x-for="day in data.days" :key="day.date">
-                                <section class="agenda-week__day" x-bind:aria-label="dateLabel(day.date)">
-                                    <h2 class="text-sm font-semibold" x-text="dateLabel(day.date, { weekday: 'short', day: 'numeric', month: 'short' })"></h2>
-                                    <p class="mt-1 text-xs text-barvelio-subtle" x-text="day.closed ? 'Cerrado' : time(day.opens_at) + '–' + time(day.closes_at)"></p>
-                                    <template x-for="item in appointmentsFor(day.date)" :key="item.id">
-                                        <button type="button" class="agenda-block" x-bind:data-status="item.status" x-bind:data-selected="selectedId === item.id" x-bind:aria-label="appointmentLabel(item)" x-bind:title="appointmentLabel(item)" data-slide-over-trigger x-on:click="open(item)">
-                                            <span class="font-semibold" x-text="item.customer_name"></span><span class="tabular-nums text-barvelio-muted" x-text="time(item.start) + '–' + time(item.end)"></span><span x-text="item.service_name"></span><span x-text="item.barber_name"></span><span x-text="item.status_label"></span>
-                                        </button>
-                                    </template>
-                                    <p class="mt-4 text-xs text-barvelio-subtle" x-show="!appointmentsFor(day.date).length">Sin citas</p>
-                                    <button type="button" class="agenda-control mt-4 w-full" x-show="!day.closed && data.permissions.create" data-slide-over-trigger x-on:click="date = day.date; changeView('day')">Ver disponibilidad</button>
+                        <div x-show="view === 'week'" x-cloak class="agenda-week" x-bind:style="{ '--agenda-barbers': Math.max(1, visibleBarbers.length) }" aria-label="Calendario semanal">
+                            <div class="agenda-week__corner" aria-hidden="true">Hora</div>
+                            <div class="agenda-week__times" x-bind:style="{ height: calendarHeight + 'px' }" aria-hidden="true"><template x-for="hour in hours" :key="hour"><time class="agenda-grid__time" x-bind:style="{ top: pixelOffset(hour - firstMinute) + 'px' }" x-text="time(hour)"></time></template></div>
+                            <template x-for="day in weekDays" :key="day.date">
+                                <section class="agenda-week__day" x-bind:style="{ '--agenda-barbers': Math.max(1, visibleBarbers.length) }" x-bind:data-today="day.date === data.today" x-bind:data-closed="day.closed" x-bind:aria-label="dateLabel(day.date)">
+                                    <header class="agenda-week__header"><span x-text="dateLabel(day.date, { weekday: 'short' })"></span><strong x-text="dateLabel(day.date, { day: 'numeric', month: 'short' })"></strong><span class="agenda-week__closed" x-show="day.closed">Cerrado</span><div class="agenda-week__track-headings" x-show="visibleBarbers.length > 1" x-bind:style="{ '--agenda-barbers': visibleBarbers.length }"><template x-for="barberColumn in visibleBarbers" :key="barberColumn.id"><span x-bind:title="barberColumn.name" x-bind:aria-label="barberColumn.name" x-text="barberColumn.name"></span></template></div></header>
+                                    <div class="agenda-week__body" x-bind:style="{ height: calendarHeight + 'px', '--agenda-barbers': Math.max(1, visibleBarbers.length) }" x-bind:data-closed="day.closed">
+                                        <template x-for="barberColumn in visibleBarbers" :key="barberColumn.id">
+                                            <div class="agenda-week__track" x-bind:aria-label="barberColumn.name + ', ' + dateLabel(day.date)">
+                                                <template x-for="minute in slots" :key="minute">
+                                                    <button type="button" class="agenda-week__slot" x-bind:data-boundary="minute % 60 === 0 ? 'hour' : minute % 30 === 0 ? 'half' : 'quarter'" x-bind:data-working="working(day, barberColumn.id, minute)" x-bind:data-availability="available(day, barberColumn.id, minute) ? weekSlotState(day, minute) : 'unavailable'" x-bind:data-past="slotPast(day, minute)" x-bind:data-droppable="dragging && available(day, barberColumn.id, minute, dragging)" x-bind:disabled="!data.permissions.create || (!dragging && !available(day, barberColumn.id, minute)) || (dragging && !available(day, barberColumn.id, minute, dragging)) || saving" x-bind:aria-label="time(minute) + ' · ' + barberColumn.name + (available(day, barberColumn.id, minute) ? ' · Crear cita' : ' · No disponible')" data-slide-over-trigger x-on:click="createAt(day, barberColumn.id, minute)" x-on:dragover.prevent x-on:drop="drop($event, day, barberColumn.id, minute)"><span class="agenda-slot-hint" aria-hidden="true">+</span></button>
+                                                </template>
+                                            </div>
+                                        </template>
+                                        <template x-for="item in weekAppointments(day.date)" :key="item.id">
+                                            <button type="button" class="agenda-block agenda-week__block" x-bind:data-status="item.status" x-bind:data-selected="selectedId === item.id" x-bind:data-expired="expiredScheduled(item)" x-bind:style="weekStyle(item)" x-bind:draggable="item.can_reschedule && !saving" x-on:dragstart="startDrag($event, item)" x-on:dragend="dragging = null" x-bind:aria-label="appointmentLabel(item)" x-bind:title="appointmentLabel(item)" data-slide-over-trigger x-on:click="open(item)">
+                                                <span class="agenda-block__meta"><span class="agenda-block__time" x-text="time(item.start) + '–' + time(item.end)"></span><span class="agenda-block__state-label" x-text="item.status_label"></span></span>
+                                                <span class="agenda-block__customer" x-text="item.customer_name"></span><span class="agenda-block__service" x-text="item.service_name + ' · ' + item.duration_minutes + ' min'"></span>
+                                                <span class="agenda-week__barber" x-show="visibleBarbers.length > 1" x-text="item.barber_name"></span><span class="agenda-follow-up" x-show="expiredScheduled(item)" x-cloak>Pendiente de resultado</span>
+                                            </button>
+                                        </template>
+                                        <div class="agenda-now" x-show="day.date === data.today && nowWithinRange" x-bind:style="{ top: pixelOffset(nowMinute - firstMinute) + 'px' }" aria-hidden="true"><span class="agenda-now__label" x-text="time(nowMinute)"></span></div>
+                                    </div>
                                 </section>
                             </template>
                         </div>
 
-                        <div x-show="view === 'list'" x-cloak>
-                            <div class="flex flex-wrap items-center gap-2 border-b border-barvelio-border px-4 py-2 text-xs text-barvelio-muted" role="group" aria-label="Ordenar lista de citas">
-                                <span>Ordenar por:</span>
-                                <x-sortable-grid-heading column="time" label="Hora" :sort="$sortState['sort']" :direction="$sortState['direction']" class="inline-flex min-h-9 items-center px-2" x-on:click.prevent="sortBy('time')" />
-                                <x-sortable-grid-heading column="customer" label="Cliente" :sort="$sortState['sort']" :direction="$sortState['direction']" class="inline-flex min-h-9 items-center px-2" x-on:click.prevent="sortBy('customer')" />
-                                <x-sortable-grid-heading column="service" label="Servicio" :sort="$sortState['sort']" :direction="$sortState['direction']" class="inline-flex min-h-9 items-center px-2" x-on:click.prevent="sortBy('service')" />
-                                <x-sortable-grid-heading column="barber" label="Barbero" :sort="$sortState['sort']" :direction="$sortState['direction']" class="inline-flex min-h-9 items-center px-2" x-on:click.prevent="sortBy('barber')" />
-                                <span x-text="direction === 'asc' ? 'Ascendente' : 'Descendente'"></span>
+                        <div x-show="view === 'list'" x-cloak class="agenda-list">
+                            <div class="agenda-list-mobile-sort">
+                                <label>Ordenar por
+                                    <select class="agenda-control" x-bind:value="sort" x-on:change="if (['time', 'customer', 'service', 'barber'].includes($event.target.value)) { sort = $event.target.value; direction = 'asc'; load(); }">
+                                        <option value="time">Horario</option><option value="customer">Cliente</option><option value="service">Servicio</option><option value="barber">Barbero</option>
+                                    </select>
+                                </label>
+                                <button type="button" class="agenda-control" x-on:click="direction = direction === 'asc' ? 'desc' : 'asc'; load()" x-text="direction === 'asc' ? 'Ascendente' : 'Descendente'"></button>
                             </div>
-                            <template x-for="item in data.appointments" :key="item.id">
-                                <button type="button" class="agenda-list-row" x-bind:data-selected="selectedId === item.id" x-bind:aria-label="appointmentLabel(item) + ' · Ver detalles y acciones'" data-slide-over-trigger x-on:click="open(item)">
-                                    <span class="tabular-nums"><strong class="block" x-text="time(item.start)"></strong><span class="text-xs text-barvelio-subtle" x-text="time(item.end)"></span></span>
-                                    <span class="min-w-0"><strong class="block truncate" x-text="item.customer_name"></strong><span class="mt-1 block truncate text-barvelio-subtle" x-text="item.service_name"></span></span>
-                                    <span class="agenda-list-barber text-barvelio-muted" x-text="item.barber_name"></span><span class="agenda-list-duration text-xs text-barvelio-subtle" x-text="item.duration_minutes + ' min'"></span>
-                                    <span class="agenda-status" x-bind:data-status="item.status" x-text="item.status_label"></span><span class="agenda-list-more" aria-hidden="true"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></span>
-                                </button>
-                            </template>
+                            <div class="agenda-list-scroll">
+                                <table class="agenda-list-table" aria-label="Citas de la agenda">
+                                    <thead><tr>
+                                        <th scope="col" x-bind:aria-sort="sort === 'time' ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'"><a href="{{ $agendaSortHref('time') }}" x-bind:href="sortUrl('time')" x-on:click="sortLinkClick($event, 'time')" aria-label="Ordenar horario">Horario <svg class="agenda-sort-indicator" x-show="sort === 'time'" x-bind:data-direction="direction" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg></a></th>
+                                        <th scope="col" x-bind:aria-sort="['customer', 'service'].includes(sort) ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'"><div class="agenda-list-header__customer"><a href="{{ $agendaSortHref('customer') }}" x-bind:href="sortUrl('customer')" x-on:click="sortLinkClick($event, 'customer')" x-bind:aria-label="'Ordenar por cliente' + (sort === 'customer' ? (direction === 'asc' ? ', ascendente' : ', descendente') : '')">Cliente <svg class="agenda-sort-indicator" x-show="sort === 'customer'" x-bind:data-direction="direction" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg></a><a href="{{ $agendaSortHref('service') }}" x-bind:href="sortUrl('service')" x-on:click="sortLinkClick($event, 'service')" x-bind:aria-label="'Ordenar por servicio' + (sort === 'service' ? (direction === 'asc' ? ', ascendente' : ', descendente') : '')">Servicio <svg class="agenda-sort-indicator" x-show="sort === 'service'" x-bind:data-direction="direction" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg></a></div></th>
+                                        <th scope="col" x-bind:aria-sort="sort === 'barber' ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'"><a href="{{ $agendaSortHref('barber') }}" x-bind:href="sortUrl('barber')" x-on:click="sortLinkClick($event, 'barber')" aria-label="Ordenar barbero">Barbero <svg class="agenda-sort-indicator" x-show="sort === 'barber'" x-bind:data-direction="direction" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg></a></th>
+                                        <th scope="col">Duración</th><th scope="col">Estado</th><th scope="col">Acciones</th>
+                                    </tr></thead>
+                                    <tbody><template x-for="item in data.appointments" :key="item.id">
+                                        <tr x-bind:data-selected="selectedId === item.id" x-bind:data-expired="expiredScheduled(item)">
+                                            <td data-label="Horario" class="tabular-nums"><strong x-text="time(item.start)"></strong><span class="agenda-list-end-time" x-text="time(item.end)"></span></td>
+                                            <td data-label="Cliente / servicio"><strong class="block truncate" x-text="item.customer_name"></strong><span class="agenda-list-service block truncate" x-text="item.service_name"></span><span class="agenda-follow-up" x-show="expiredScheduled(item)" x-cloak>Pendiente de resultado</span></td>
+                                            <td data-label="Barbero"><span class="agenda-list-barber"><span class="bh-user-avatar" aria-hidden="true" x-text="item.barber_name.slice(0, 1)"></span><span x-text="item.barber_name"></span></span></td>
+                                            <td data-label="Duración" class="agenda-list-duration" x-text="item.duration_minutes + ' min'"></td>
+                                            <td data-label="Estado"><span class="agenda-status" x-bind:data-status="item.status" x-text="item.status_label"></span></td>
+                                            <td data-label="Acciones"><button type="button" class="agenda-list-open" x-bind:aria-label="appointmentLabel(item) + ' · Ver detalles y acciones'" data-slide-over-trigger x-on:click="open(item)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span class="agenda-list-mobile-action">Detalles</span></button></td>
+                                        </tr>
+                                    </template></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                     <aside class="agenda-summary" x-show="singleBarberDay" x-cloak x-bind:data-collapsed="!summaryOpen" aria-label="Resumen de la jornada">
@@ -218,7 +260,7 @@
         <x-form-slide-over id="agenda-details" title="Detalles de la cita" description="Consulta los datos y gestiona esta cita sin salir de la agenda.">
             <template x-if="selected">
                 <div class="space-y-6">
-                    <div><h3 class="text-xl font-semibold text-barvelio-ivory" x-text="selected.customer_name"></h3><p class="mt-1 text-sm text-barvelio-muted" x-show="selected.customer_phone" x-text="selected.customer_phone"></p><p class="text-sm text-barvelio-muted" x-show="selected.customer_email" x-text="selected.customer_email"></p><span class="agenda-status mt-3" x-bind:data-status="selected.status" x-text="selected.status_label"></span></div>
+                    <div><h3 class="text-xl font-semibold text-barvelio-ivory" x-text="selected.customer_name"></h3><p class="mt-1 text-sm text-barvelio-muted" x-show="selected.customer_phone" x-text="selected.customer_phone"></p><p class="text-sm text-barvelio-muted" x-show="selected.customer_email" x-text="selected.customer_email"></p><span class="agenda-status mt-3" x-bind:data-status="selected.status" x-text="selected.status_label"></span><p class="agenda-follow-up" x-show="expiredScheduled(selected)" x-cloak role="status">Pendiente de registrar el resultado de esta cita.</p></div>
                     <dl class="grid grid-cols-2 gap-x-4 gap-y-5 text-sm">
                         <div class="col-span-2"><dt class="text-barvelio-subtle">Servicio</dt><dd class="mt-1 text-barvelio-ivory" x-text="selected.service_name"></dd></div>
                         <div><dt class="text-barvelio-subtle">Barbero</dt><dd class="mt-1 text-barvelio-ivory" x-text="selected.barber_name"></dd></div><div><dt class="text-barvelio-subtle">Duración</dt><dd class="mt-1 text-barvelio-ivory" x-text="selected.duration_minutes + ' min'"></dd></div>

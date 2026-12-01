@@ -239,6 +239,156 @@ test('viewport tracking follows surrounding banners and is removed with the exis
     } finally { globalThis.window = originalWindow; }
 });
 
+test('weekly availability preserves each barber work window instead of collapsing to one boolean', () => {
+    const agenda = createAgenda({ date: '2026-10-05', view: 'week', now: '2026-10-05T08:00', filters: {}, barbers: [{ id: 1 }, { id: 2 }], busy: [{ id: 7, date: '2026-10-05', barber_id: 1, start: 540, end: 600 }], days: [{ date: '2026-10-05', closed: false, windows: [{ barber_id: 1, start: 540, end: 720 }, { barber_id: 2, start: 630, end: 780 }] }] }, '/agenda');
+
+    assert.deepEqual(agenda.weekAvailability(agenda.data.days[0], 555), [{ barberId: 1, available: false }, { barberId: 2, available: false }]);
+    assert.deepEqual(agenda.weekAvailability(agenda.data.days[0], 615), [{ barberId: 1, available: true }, { barberId: 2, available: false }]);
+    assert.equal(agenda.weekSlotState(agenda.data.days[0], 615), 'partial');
+    assert.equal(agenda.weekSlotState(agenda.data.days[0], 645), 'available');
+    const closed = { date: '2026-10-06', closed: true, windows: [] };
+    assert.deepEqual(agenda.weekAvailability(closed, 555), []);
+    assert.equal(agenda.weekSlotState(closed, 555), 'unavailable');
+});
+
+test('available week slots prefill the selected date and barber while exact appointment matching stays intact', () => {
+    const agenda = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: [{ id: 1 }], appointments: [
+        { id: 1, date: '2026-10-05', barber_id: 1 },
+        { id: 2, date: '2026-10-05', barber_id: '1' },
+        { id: 3, date: '2026-10-06', barber_id: 1 },
+    ] }, '/agenda');
+    const dispatched = [];
+    agenda.$dispatch = (name, detail) => dispatched.push({ name, detail });
+    agenda.showPanel = id => { agenda.openedPanel = id; };
+
+    agenda.createAt({ date: '2026-10-06' }, 2, 615);
+
+    assert.deepEqual(dispatched, [{ name: 'agenda-create-prefill', detail: { date: '2026-10-06', startsAt: '2026-10-06T10:15', barberId: 2 } }]);
+    assert.equal(agenda.openedPanel, 'create-appointment');
+    assert.deepEqual(agenda.appointmentsFor('2026-10-05', 1).map(item => item.id), [1]);
+    assert.deepEqual(agenda.weekAppointments('2026-10-05').map(item => item.id), [1]);
+});
+
+test('weekly appointments stay inside each barber track whether alone or in a three-barber view', () => {
+    const agenda = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: [{ id: 1 }, { id: 2 }, { id: 3 }], days: [{ date: '2026-10-05', opens_at: 540, closes_at: 1080, windows: [] }], appointments: [
+        { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 615 },
+        { id: 2, date: '2026-10-05', barber_id: 2, start: 630, end: 675 },
+    ] }, '/agenda');
+
+    agenda.data.barbers = [{ id: 1 }, { id: 2 }];
+    agenda.data.appointments = [agenda.data.appointments[0]];
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '56.25px', left: 'calc(0% + 2px)', right: 'calc(50% + 2px)' });
+    agenda.data.appointments = [{ id: 3, date: '2026-10-05', barber_id: 2, start: 570, end: 615 }];
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '56.25px', left: 'calc(50% + 2px)', right: 'calc(0% + 2px)' });
+    agenda.data.barbers = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    agenda.data.appointments = [
+        { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 615 },
+        { id: 2, date: '2026-10-05', barber_id: 2, start: 630, end: 675 },
+    ];
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '56.25px', left: 'calc(0% + 2px)', right: 'calc(66.66666666666667% + 2px)' });
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[1]), { top: '112.5px', height: '56.25px', left: 'calc(33.333333333333336% + 2px)', right: 'calc(33.333333333333336% + 2px)' });
+});
+
+test('weekly overlaps by one barber split only that barber lane', () => {
+    const agenda = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: [{ id: 1 }, { id: 2 }], days: [{ date: '2026-10-05', opens_at: 540, closes_at: 1080, windows: [] }], appointments: [
+        { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 630 },
+        { id: 2, date: '2026-10-05', barber_id: 1, start: 585, end: 615 },
+    ] }, '/agenda');
+
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '75px', left: 'calc(0% + 2px)', right: 'calc(75% + 2px)' });
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[1]), { top: '56.25px', height: '37.5px', left: 'calc(25% + 2px)', right: 'calc(50% + 2px)' });
+});
+
+test('weekly current-time indicator follows the current day inside the selected week', () => {
+    const agenda = createAgenda({ date: '2026-10-05', today: '2026-10-07', now: '2026-10-07T10:15', timezone: 'UTC', days: [
+        { date: '2026-10-05', opens_at: 540, closes_at: 1080 },
+        { date: '2026-10-07', opens_at: 540, closes_at: 1080 },
+    ], filters: {}, appointments: [] }, '/agenda');
+    agenda.clock = new Date('2026-10-07T10:15:00Z');
+
+    assert.equal(agenda.nowWithinRange, true);
+    assert.equal(agenda.showNow, false);
+});
+
+test('weekly appointments use the shared vertical scale and separate simultaneous barbers laterally', () => {
+    const agenda = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: [{ id: 1 }, { id: 2 }], days: [{ date: '2026-10-05', opens_at: 540, closes_at: 1080, windows: [] }], appointments: [
+        { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 630 },
+        { id: 2, date: '2026-10-05', barber_id: 2, start: 600, end: 645 },
+    ] }, '/agenda');
+
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '75px', left: 'calc(0% + 2px)', right: 'calc(50% + 2px)' });
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[1]), { top: '75px', height: '56.25px', left: 'calc(50% + 2px)', right: 'calc(0% + 2px)' });
+});
+
+test('expired appointments follow the live barbershop clock and remain accessible without changing status', () => {
+    const agenda = createAgenda({ now: '2026-10-05T08:00', timezone: 'America/Mexico_City', today: '2026-10-05', filters: {}, appointments: [] }, '/agenda');
+    agenda.clock = new Date('2026-10-05T16:05:00Z');
+    const item = { id: 4, date: '2026-10-05', start: 555, end: 600, status: 'scheduled', customer_name: 'Sheco', service_name: 'Corte', barber_name: 'Sam', status_label: 'Programada' };
+
+    assert.equal(agenda.expiredScheduled(item), true);
+    assert.match(agenda.appointmentLabel(item), /Pendiente de registrar resultado/);
+    assert.equal(item.status, 'scheduled');
+    assert.equal(agenda.expiredScheduled({ ...item, end: 615 }), false);
+    assert.equal(agenda.expiredScheduled({ ...item, status: 'completed' }), false);
+});
+
+test('past slots include previous dates without treating future dates or closed hours as elapsed', () => {
+    const agenda = createAgenda({ today: '2026-10-05', timezone: 'UTC', filters: {}, days: [], appointments: [] }, '/agenda');
+    agenda.clock = new Date('2026-10-05T10:00:00Z');
+
+    assert.equal(agenda.slotPast({ date: '2026-10-04' }, 900), true);
+    assert.equal(agenda.slotPast({ date: '2026-10-05' }, 585), true);
+    assert.equal(agenda.slotPast({ date: '2026-10-06' }, 540), false);
+});
+
+test('agenda title reflects own-access scope and sorting stays within supported backend keys', () => {
+    const agenda = createAgenda({ permissions: { manage: false }, view: 'list', filters: {} }, '/agenda');
+
+    assert.equal(agenda.title, 'Mi agenda');
+    agenda.data.permissions.manage = true;
+    assert.equal(agenda.title, 'Agenda');
+    agenda.load = () => {};
+    assert.equal(agenda.sortBy('service'), true);
+    assert.equal(agenda.sortBy('duration'), false);
+    assert.equal(agenda.sort, 'service');
+});
+
+test('native sort hrefs preserve current date, view and filters with the next supported direction', () => {
+    const agenda = createAgenda({ date: '2026-10-05', view: 'list', filters: { barber_id: '4', service_id: '8', status: 'scheduled' }, appointments: [] }, '/barbershops/2/appointments');
+    agenda.sort = 'customer';
+    agenda.direction = 'asc';
+    const originalWindow = globalThis.window;
+    globalThis.window = { location: { origin: 'https://barvel.test' } };
+
+    try {
+        const nextService = new URL(agenda.sortUrl('service'), globalThis.window.location.origin);
+        const nextCustomer = new URL(agenda.sortUrl('customer'), globalThis.window.location.origin);
+
+        assert.equal(nextService.searchParams.get('date'), '2026-10-05');
+        assert.equal(nextService.searchParams.get('view'), 'list');
+        assert.equal(nextService.searchParams.get('barber_id'), '4');
+        assert.equal(nextService.searchParams.get('service_id'), '8');
+        assert.equal(nextService.searchParams.get('status'), 'scheduled');
+        assert.equal(nextService.searchParams.get('sort'), 'service');
+        assert.equal(nextService.searchParams.get('direction'), 'asc');
+        assert.equal(nextCustomer.searchParams.get('direction'), 'desc');
+        agenda.date = '2026-10-06';
+        agenda.view = 'week';
+        assert.equal(new URL(agenda.sortUrl('time'), globalThis.window.location.origin).searchParams.get('date'), '2026-10-06');
+        assert.equal(new URL(agenda.sortUrl('time'), globalThis.window.location.origin).searchParams.get('view'), 'week');
+        let prevented = false;
+        let loads = 0;
+        agenda.load = () => { loads++; };
+        assert.equal(agenda.sortLinkClick({ button: 0, metaKey: true, preventDefault: () => { prevented = true; } }, 'customer'), false);
+        assert.equal(prevented, false);
+        assert.equal(agenda.sortLinkClick({ button: 0, preventDefault: () => { prevented = true; } }, 'time'), true);
+        assert.equal(prevented, true);
+        assert.equal(agenda.sort, 'time');
+        assert.equal(agenda.direction, 'asc');
+        assert.equal(loads, 1);
+    } finally { globalThis.window = originalWindow; }
+});
+
 test('connection failure preserves appointments and actionable feedback', async () => {
     const agenda = createAgenda({ filters: {}, appointments: [{ id: 9 }] }, '/agenda');
     const originalFetch = globalThis.fetch;

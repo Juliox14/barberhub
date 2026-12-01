@@ -125,6 +125,12 @@ export function createAgenda(initial, endpoint) {
         get selectedDay() {
             return this.data.days.find(day => day.date === this.date) || null;
         },
+        get title() {
+            return this.data.permissions?.manage ? 'Agenda' : 'Mi agenda';
+        },
+        get weekDays() {
+            return [...(this.data.days || [])].sort((left, right) => left.date.localeCompare(right.date));
+        },
         get dayWindow() {
             return this.selectedDay?.windows.find(window => window.barber_id === this.visibleBarbers[0]?.id) || null;
         },
@@ -192,8 +198,11 @@ export function createAgenda(initial, endpoint) {
             const parts = new Intl.DateTimeFormat('en-GB', { timeZone: this.data.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(this.clock);
             return Number(parts.find(part => part.type === 'hour').value) * 60 + Number(parts.find(part => part.type === 'minute').value);
         },
+        get nowWithinRange() {
+            return this.nowMinute >= this.firstMinute && this.nowMinute <= this.lastMinute;
+        },
         get showNow() {
-            return this.date === this.data.today && this.nowMinute >= this.firstMinute && this.nowMinute <= this.lastMinute;
+            return this.date === this.data.today && this.nowWithinRange;
         },
         time: minuteLabel,
         dateLabel(date, options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) {
@@ -207,15 +216,57 @@ export function createAgenda(initial, endpoint) {
             return { scheduled: 'Programada', completed: 'Completada', cancelled: 'Cancelada', no_show: 'No asistió' }[status] || status;
         },
         appointmentLabel(item) {
-            return `${this.time(item.start)}–${this.time(item.end)} · ${item.customer_name} · ${item.service_name} · ${item.barber_name} · ${item.status_label}`;
+            const details = `${this.time(item.start)}–${this.time(item.end)} · ${item.customer_name} · ${item.service_name} · ${item.barber_name} · ${item.status_label}`;
+            return this.expiredScheduled(item) ? `${details} · Pendiente de registrar resultado` : details;
         },
         style(item) {
             const geometry = blockGeometry(item, this.firstMinute);
             const { lane, lanes } = layoutBlocks(this.appointmentsFor(item.date, item.barber_id))[item.id];
             return { top: `${geometry.top}px`, height: `${geometry.height}px`, left: `calc(${lane * 100 / lanes}% + 4px)`, right: `calc(${(lanes - lane - 1) * 100 / lanes}% + 4px)` };
         },
+        weekStyle(item) {
+            const geometry = blockGeometry(item, this.firstMinute);
+            const barberIndex = this.visibleBarbers.findIndex(barber => barber.id === item.barber_id);
+            const barberCount = Math.max(1, this.visibleBarbers.length);
+            const { lane, lanes } = layoutBlocks(this.appointmentsFor(item.date, item.barber_id))[item.id];
+            const left = (barberIndex + lane / lanes) * 100 / barberCount;
+            const right = (barberCount - barberIndex - 1 + (lanes - lane - 1) / lanes) * 100 / barberCount;
+            return { top: `${geometry.top}px`, height: `${geometry.height}px`, left: `calc(${left}% + 2px)`, right: `calc(${right}% + 2px)` };
+        },
+        weekAvailability(day, minute) {
+            if (!day || day.closed) { return []; }
+            return this.visibleBarbers.map(barber => ({ barberId: barber.id, available: this.available(day, barber.id, minute) }));
+        },
+        weekSlotState(day, minute) {
+            const availability = this.weekAvailability(day, minute);
+            const available = availability.filter(item => item.available).length;
+            if (!availability.length || available === 0) { return 'unavailable'; }
+            return available === availability.length ? 'available' : 'partial';
+        },
+        slotPast(day, minute) {
+            return !!day && (day.date < this.data.today || (day.date === this.data.today && minute < this.nowMinute));
+        },
+        get localNow() {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: this.data.timezone || 'UTC',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hourCycle: 'h23',
+            }).formatToParts(this.clock);
+            const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+            return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
+        },
+        expiredScheduled(item) {
+            return item.status === 'scheduled' && `${item.date}T${this.time(item.end)}` <= this.localNow;
+        },
         appointmentsFor(date, barberId = null) {
             return this.data.appointments.filter(item => item.date === date && (barberId === null || item.barber_id === barberId));
+        },
+        weekAppointments(date) {
+            return this.appointmentsFor(date).filter(item => this.visibleBarbers.some(barber => barber.id === item.barber_id));
         },
         statusCounts(date, barberId) {
             const counts = { scheduled: 0, completed: 0, cancelled: 0, no_show: 0 };
@@ -304,10 +355,29 @@ export function createAgenda(initial, endpoint) {
             this.load();
         },
         changeView(view) { this.view = view; this.load(); },
+        sortUrl(column) {
+            if (!['time', 'customer', 'service', 'barber'].includes(column)) { return this.endpoint; }
+            const url = new URL(this.endpoint, window.location.origin);
+            url.searchParams.set('date', this.date);
+            url.searchParams.set('view', this.view);
+            for (const [key, value] of Object.entries(this.filters)) {
+                if (value !== '' && value !== null && value !== undefined) { url.searchParams.set(key, value); }
+            }
+            url.searchParams.set('sort', column);
+            url.searchParams.set('direction', this.sort === column && this.direction === 'asc' ? 'desc' : 'asc');
+            return url.toString();
+        },
+        sortLinkClick(event, column) {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return false; }
+            event.preventDefault();
+            return this.sortBy(column);
+        },
         sortBy(column) {
+            if (!['time', 'customer', 'service', 'barber'].includes(column)) { return false; }
             this.direction = this.sort === column && this.direction === 'asc' ? 'desc' : 'asc';
             this.sort = column;
             this.load();
+            return true;
         },
         clearFilters() { this.filters = { barber_id: '', service_id: '', status: '' }; this.load(); },
         open(item) {
