@@ -40,5 +40,9 @@ Thumbs.db
 # Local Pi runtime state
 .atl/
 
+# Browser test artifacts
+/test-results/
+/playwright-report/
+
 # Temporary visual references
 /references/
