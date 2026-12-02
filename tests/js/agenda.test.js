@@ -2,6 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, minuteLabel, slotAvailable, blockGeometry, layoutBlocks, createAgenda } from '../../resources/js/agenda.js';
 
+function initializeAgendaWithAppointmentQuery(query, appointments) {
+    const originalWindow = globalThis.window;
+    const openedPanels = [];
+    globalThis.window = {
+        location: { href: `https://barvel.test/agenda${query}`, origin: 'https://barvel.test' },
+        matchMedia: () => ({ matches: false }),
+        history: { replaceState() {} },
+        setInterval: () => 1,
+        addEventListener() {},
+    };
+    const agenda = createAgenda({ date: '2026-10-05', view: 'day', filters: {}, appointments }, '/agenda');
+    agenda.$el = { addEventListener() {} };
+    agenda.$nextTick = () => {};
+    agenda.showPanel = id => openedPanels.push(id);
+
+    return { agenda, openedPanels, restoreWindow: () => { globalThis.window = originalWindow; } };
+}
+
 test('temporal navigation preserves calendar dates across month and year boundaries', () => {
     assert.equal(addDays('2026-12-31', 1), '2027-01-01');
     assert.equal(addDays('2026-03-02', -7), '2026-02-23');
@@ -436,6 +454,64 @@ test('native sort hrefs preserve current date, view and filters with the next su
         assert.equal(agenda.direction, 'asc');
         assert.equal(loads, 1);
     } finally { globalThis.window = originalWindow; }
+});
+
+test('normal agenda initialization does not select or open an appointment', () => {
+    const { agenda, openedPanels, restoreWindow } = initializeAgendaWithAppointmentQuery('', [{ id: 9 }]);
+
+    try {
+        agenda.init();
+
+        assert.equal(agenda.selectedId, null);
+        assert.deepEqual(openedPanels, []);
+    } finally { restoreWindow(); }
+});
+
+test('a valid appointment query opens only the matching authorized row and never reopens after refresh', async () => {
+    const item = { id: 9, starts_at: '2026-10-05T10:00', barber_id: 3 };
+    const { agenda, openedPanels, restoreWindow } = initializeAgendaWithAppointmentQuery('?appointment=9', [item]);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ ...agenda.data, appointments: [item] }) });
+
+    try {
+        agenda.init();
+
+        assert.equal(agenda.selectedId, 9);
+        assert.equal(agenda.selected, item);
+        assert.equal(agenda.rescheduleStart, item.starts_at);
+        assert.equal(agenda.rescheduleBarber, '3');
+        assert.deepEqual(openedPanels, ['agenda-details']);
+
+        agenda.selectedId = null;
+        assert.equal(await agenda.load(false), true);
+        assert.equal(agenda.selectedId, null);
+        assert.deepEqual(openedPanels, ['agenda-details']);
+    } finally {
+        globalThis.fetch = originalFetch;
+        restoreWindow();
+    }
+});
+
+test('malformed and non-positive appointment queries remain inert', () => {
+    for (const query of ['not-a-number', '0', '-9', '1.5', '9007199254740992']) {
+        const { agenda, openedPanels, restoreWindow } = initializeAgendaWithAppointmentQuery(`?appointment=${encodeURIComponent(query)}`, [{ id: 9 }]);
+        try {
+            agenda.init();
+            assert.equal(agenda.selectedId, null, query);
+            assert.deepEqual(openedPanels, [], query);
+        } finally { restoreWindow(); }
+    }
+});
+
+test('an appointment outside the authorized agenda dataset is not opened', () => {
+    const { agenda, openedPanels, restoreWindow } = initializeAgendaWithAppointmentQuery('?appointment=88', [{ id: 9 }]);
+
+    try {
+        agenda.init();
+
+        assert.equal(agenda.selectedId, null);
+        assert.deepEqual(openedPanels, []);
+    } finally { restoreWindow(); }
 });
 
 test('connection failure preserves appointments and actionable feedback', async () => {
