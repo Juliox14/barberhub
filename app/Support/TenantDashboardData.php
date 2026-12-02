@@ -38,10 +38,16 @@ final class TenantDashboardData
             : $appointments;
         $workingSchedules = $this->workingSchedules($barbers, $businessHours, $now);
         $metrics = $this->metrics($appointments, $workingSchedules, $barbers, $mode, $today, $timezone, $now);
-        $appointmentRows = $dashboardAppointments->map(fn (Appointment $appointment): array => $this->appointmentRow($appointment, $barbershop, $now))->all();
+        $appointmentRows = $dashboardAppointments->map(fn (Appointment $appointment): array => $this->appointmentRow(
+            $appointment,
+            $barbershop,
+            $now,
+            $mode === 'personal' && $canManageMembers ? $personalBarber?->id : null,
+        ))->all();
         $next = $this->nextAppointment($dashboardAppointments, $now);
         $schedule = $this->schedule($personalBarber, $workingSchedules, $businessHours, $appointments, $today, $mode, $now, $timezone);
-        $links = $this->links($barbershop, $mode, $canManageMembers, $personalBarber);
+        $emptyHero = $next === null ? $this->emptyHero($personalBarber, $schedule, $appointments, $mode, $now) : null;
+        $links = $this->links($barbershop, $mode, $canManageMembers, $personalBarber, $today);
         $attention = $mode === 'business'
             ? $this->attention($barbershop, $barbers, $appointments, $workingSchedules, $today)
             : [];
@@ -60,9 +66,15 @@ final class TenantDashboardData
             'metrics' => $metrics,
             'schedule' => $schedule,
             'appointments' => $appointmentRows,
-            'next' => $next === null ? null : $this->appointmentRow($next, $barbershop, $now),
+            'next' => $next === null ? null : $this->appointmentRow(
+                $next,
+                $barbershop,
+                $now,
+                $mode === 'personal' && $canManageMembers ? $personalBarber?->id : null,
+            ),
             'next_label' => $this->nextLabel($next, $now),
-            'next_context' => $this->nextContext($next, $now),
+            'next_empty_title' => $emptyHero['title'] ?? null,
+            'next_context' => $next === null ? $emptyHero['context'] : $this->nextContext($next, $now),
             'team' => $mode === 'business' ? $this->team($barbers, $workingSchedules, $businessHours, $appointments, $now) : [],
             'attention' => $attention,
             'links' => $links,
@@ -314,11 +326,15 @@ final class TenantDashboardData
     }
 
     /** @return array<int, array{label: string, url: string}> */
-    private function links(Barbershop $barbershop, string $mode, bool $canManageMembers, ?Barber $personalBarber): array
+    private function links(Barbershop $barbershop, string $mode, bool $canManageMembers, ?Barber $personalBarber, string $date): array
     {
         $links = [];
         if (! $this->containment->isSuspended($barbershop, 'appointments')) {
-            $links[] = ['label' => 'Agenda', 'url' => $this->agendaUrl($barbershop, CarbonImmutable::now($barbershop->timezone)->toDateString())];
+            $links[] = ['label' => 'Agenda', 'url' => $this->agendaUrl(
+                $barbershop,
+                $date,
+                $mode === 'personal' && $canManageMembers ? $personalBarber?->id : null,
+            )];
         }
         if ($mode === 'business' && $canManageMembers) {
             if (! $this->containment->isSuspended($barbershop, 'members')) {
@@ -408,7 +424,7 @@ final class TenantDashboardData
             && CarbonImmutable::parse($appointment->getRawOriginal('ends_at'), $now->timezone)->greaterThan($now));
     }
 
-    private function appointmentRow(Appointment $appointment, Barbershop $barbershop, CarbonImmutable $now): array
+    private function appointmentRow(Appointment $appointment, Barbershop $barbershop, CarbonImmutable $now, ?int $barberFilterId = null): array
     {
         $startsAt = CarbonImmutable::parse($appointment->getRawOriginal('starts_at'), $barbershop->timezone);
         $endsAt = CarbonImmutable::parse($appointment->getRawOriginal('ends_at'), $barbershop->timezone);
@@ -434,13 +450,71 @@ final class TenantDashboardData
             'price' => $appointment->price === null ? null : '$'.number_format((float) $appointment->price, 2, '.', ','),
             'status' => $appointment->status,
             'status_label' => $statusLabel,
-            'url' => route('tenant.appointments.index', [
+            'url' => route('tenant.appointments.index', array_filter([
                 'barbershop' => $barbershop,
                 'date' => $startsAt->toDateString(),
                 'appointment' => $appointment->id,
-            ]),
+                'barber_id' => $barberFilterId,
+            ], fn (mixed $value): bool => $value !== null)),
             'can_complete' => $canComplete,
             'complete_url' => $canComplete ? route('tenant.appointments.complete', [$barbershop, $appointment]) : null,
+        ];
+    }
+
+    /** @param array<string, mixed> $schedule
+     * @param  Collection<int, Appointment>  $appointments
+     * @return array{title: string, context: string}
+     */
+    private function emptyHero(?Barber $personalBarber, array $schedule, Collection $appointments, string $mode, CarbonImmutable $now): array
+    {
+        if ($mode !== 'personal') {
+            return ['title' => 'Sin próximas citas', 'context' => 'No hay citas programadas pendientes hoy.'];
+        }
+        if ($personalBarber === null) {
+            return ['title' => 'Horario sin configurar', 'context' => 'No hay un horario de trabajo configurado para hoy.'];
+        }
+        $staleAppointment = $appointments->first(fn (Appointment $appointment): bool => $appointment->status === Appointment::STATUS_SCHEDULED
+            && CarbonImmutable::parse($appointment->getRawOriginal('ends_at'), $now->timezone)->lessThanOrEqualTo($now));
+        if ($staleAppointment !== null) {
+            return ['title' => 'Cita pendiente de actualizar', 'context' => 'Hay una cita programada que ya terminó sin actualizarse.'];
+        }
+        if (in_array($schedule['state'], ['unconfigured', 'business_unconfigured'], true)) {
+            return ['title' => 'Horario sin configurar', 'context' => 'No hay un horario de trabajo configurado para hoy.'];
+        }
+        if ($schedule['state'] === 'closed') {
+            return ['title' => 'Día cerrado', 'context' => 'La barbería está cerrada hoy.'];
+        }
+        if ($schedule['state'] === 'off') {
+            $nextWorkingDay = $schedule['next_working_day'];
+
+            return [
+                'title' => 'Día libre',
+                'context' => $nextWorkingDay === null
+                    ? 'No hay otra jornada configurada esta semana.'
+                    : 'Tu próxima jornada es '.$nextWorkingDay.'.',
+            ];
+        }
+        [$startsAt, $endsAt] = explode('–', $schedule['label']);
+        $nowMinutes = ((int) $now->format('H')) * 60 + (int) $now->format('i');
+        if ($nowMinutes < $this->minutes($startsAt)) {
+            return ['title' => 'Jornada por comenzar', 'context' => 'Tu horario comienza a las '.$startsAt.'.'];
+        }
+        if ($nowMinutes >= $this->minutes($endsAt)) {
+            $completed = $appointments->where('status', Appointment::STATUS_COMPLETED)->count();
+
+            return [
+                'title' => 'Jornada finalizada',
+                'context' => $completed > 0
+                    ? 'Hoy completaste '.$completed.' '.($completed === 1 ? 'cita' : 'citas').'.'
+                    : 'Tu horario de hoy terminó a las '.$endsAt.'.',
+            ];
+        }
+
+        return [
+            'title' => 'Disponibilidad restante',
+            'context' => $schedule['next_gap'] === null
+                ? 'Tu horario sigue activo hasta las '.$endsAt.'.'
+                : 'Siguiente intervalo libre: '.$schedule['next_gap'].'.',
         ];
     }
 
@@ -456,9 +530,6 @@ final class TenantDashboardData
 
     private function nextContext(?Appointment $appointment, CarbonImmutable $now): string
     {
-        if ($appointment === null) {
-            return 'No hay citas pendientes hoy.';
-        }
         $startsAt = CarbonImmutable::parse($appointment->getRawOriginal('starts_at'), $now->timezone);
         if ($startsAt->lessThanOrEqualTo($now)) {
             return 'La cita está dentro de su horario programado.';
@@ -468,9 +539,13 @@ final class TenantDashboardData
         return 'Comienza en '.$minutes.' '.($minutes === 1 ? 'minuto' : 'minutos').'.';
     }
 
-    private function agendaUrl(Barbershop $barbershop, string $date): string
+    private function agendaUrl(Barbershop $barbershop, string $date, ?int $barberId = null): string
     {
-        return route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => $date]);
+        return route('tenant.appointments.index', array_filter([
+            'barbershop' => $barbershop,
+            'date' => $date,
+            'barber_id' => $barberId,
+        ], fn (mixed $value): bool => $value !== null));
     }
 
     private function minutes(string $time): int
