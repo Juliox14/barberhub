@@ -11,9 +11,10 @@ S5: «Inspecciona previamente los modelos, servicios, permisos, reglas de dispon
 S6: «Consulta la imagen `references/barber-weekly-availability.png` antes de implementar el rediseño.» «No la repliques literalmente. Adapta el diseño a los componentes, tipografía, espaciados y tokens de color existentes de Barvel, buscando un resultado más refinado y consistente con la agenda operativa.» «Ninguno de estos elementos debe estar hardcodeado.» «No introduzcas datos simulados ni componentes visuales ajenos al sistema de diseño. Valida el comportamiento funcional y responsive antes de dar por terminada la implementación.»
 
 ## Tasks
-T1 | S1-S2,S5 | inline | in_progress | Add complete atomic weekly save and appointment-impact confirmation; regression tests. Commit: pending.
-T2 | S3-S4,S6 | inline | pending | Build dynamic responsive weekly matrix/cards using current design; interaction tests and build. Commit: pending.
-T3 | S1-S6 | independent gentle-ai-verify + parent | pending | Verify tenant/security boundaries, preserved booking behavior, interactions and responsive layout; close evidence. Commit: pending.
+T1 | S1-S2,S5 | inline | done | Complete atomic weekly save and appointment-impact confirmation. RED: missing route/weekly props; GREEN: 29 tests, 138 assertions including existing management tests (APP_URL=http://localhost). Commit: a756dff.
+T2 | S3-S4,S6 | inline | blocked | Matrix/cards/drawers implemented; 7 JS tests,44 focused PHP tests and Vite build pass. Visual acceptance waits for human installation of Chromium Linux libraries. Commit: 5554ce5.
+T3 | S1-S6 | independent gentle-ai-verify + parent | blocked | Independent verifier found no violations/regressions:115 PHP tests/1915 assertions and7 JS tests passed. S1-S5 supported; S6 browser/responsive proof awaits human system-library installation. Risk: item 2 (tenant authorization), item 3 (availability contracts). Commits: a756dff,5554ce5,dd45c2d.
+T4 | S6 | inline | blocked | Playwright installed and isolated reusable checks implemented; browser launch awaits human sudo for Linux dependencies. Risk: item 5 (dev dependency). Commit: dd45c2d.
 
 ## Log
 L1 — Original request (verbatim):
@@ -70,5 +71,17 @@ Cada celda debe ser interactiva y permitir establecer un horario de trabajo o un
 Prioriza una interfaz compacta, intuitiva, responsive y que permita configurar toda la semana con la menor cantidad de clics posible.
 
 No introduzcas datos simulados ni componentes visuales ajenos al sistema de diseño. Valida el comportamiento funcional y responsive antes de dar por terminada la implementación.
+
+L8 — Independent verification completed (mx5nsqod-3-jyk0): no spec violations or regressions observed. Focused115 PHP tests/1915 assertions exit0;7 JS tests exit0. S1-S5 supported; S6 browser/responsive proof remains unavailable pending interactive system dependency installation. Static browser fixture isolation checks passed. No correction requested. Parent spot check30 PHP tests/151 assertions and7 JS tests exit0. No child remains active.
+
+L7 — Current evidence: final full PHP run811 tests/810 passed/1 skipped/7044 assertions. Skip is existing GuestBookingConcurrencyTest requiring PostgreSQL scratch schemas. New public-interface integration proves weekly save controls public slots and operational appointments, preserving missing/off behavior. Browser isolated seed and both project discovery checks pass (`npm run test:browser -- --list`); actual browser probes remain unrun. Commits: a756dff backend (+445 lines),5554ce5 responsive editor (+433/-166 lines, coherent behavior intentionally kept together),dd45c2d isolated browser tooling (+257/-10 lines). No push or PR. Independent verifier mx5nsqod-3-jyk0 running.
+
+L5 — Additional user authorization: «Instalar dependencias de Linux». `npx playwright install-deps chromium` failed: sudo requires an interactive terminal. Human asked to run command; browser execution is pending that prerequisite. Chromium launch ran zero probes due to libasound.so.2 missing. Initial browser fixture service assignment fixed to reuse observer-created links. No production database touched.
+
+L6 — Broader checks: 809 PHP tests: 805 passed, 3 outdated UI/route-inventory expectations failed, 1 skipped. Updated those expectations for intentional removal of individual forms and added the batch endpoint to containment matrix; focused 70 tests /1705 assertions passed. JS whole suite:154 tests,151 pass,3 fail; base with identical node_modules reproduces the same3 failures (disabled-date CSS literal, two VM dynamic-import harness failures). npm audit matches base exactly (4 vulnerabilities). No unrelated fixes.
+
+L3 — User authorization (verbatim): «Instalalo en este directorio, porque al final siempre lo necesitamos para hacer pruebas de navegador». Playwright 1.65.2 and Chromium installed as project dev tooling. npm reports 4 audit vulnerabilities; audit triage pending, no automatic unrelated upgrades.
+
+L4 — T2 progress: responsive matrix/cards and existing drawer components implemented. 44 focused PHP tests pass (197 assertions); existing management fixture now explicitly supplies Monday opening hours, since days must come from shop configuration. 7 JS editor tests pass. Vite build passed. Browser tooling and visual/interactions checks remain pending.
 
 L2 — Preparation: reference inspected; RDD explicitly off (clone_local), no native review. Existing dirty tenant-layout and unrelated untracked files preserved. .ai/rules absent. design/system.md stale; current source is visual authority, optional sync offered. Risk: item 2 (tenant write authorization), item 3 (existing availability/booking contracts), item 4 (atomic updates and conflict confirmation). Independent verification required. Forecast: ~1000-1400 authored diff lines; backend and UI kept in coherent local work units; publishing not authorized.
