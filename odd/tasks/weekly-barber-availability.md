@@ -12,9 +12,9 @@ S6: «Consulta la imagen `references/barber-weekly-availability.png` antes de im
 
 ## Tasks
 T1 | S1-S2,S5 | inline | done | Complete atomic weekly save and appointment-impact confirmation. RED: missing route/weekly props; GREEN: 29 tests, 138 assertions including existing management tests (APP_URL=http://localhost). Commit: a756dff.
-T2 | S3-S4,S6 | inline | blocked | Matrix/cards/drawers implemented; 7 JS tests,44 focused PHP tests and Vite build pass. Visual acceptance waits for human installation of Chromium Linux libraries. Commit: 5554ce5.
-T3 | S1-S6 | independent gentle-ai-verify + parent | blocked | Independent verifier found no violations/regressions:115 PHP tests/1915 assertions and7 JS tests passed. S1-S5 supported; S6 browser/responsive proof awaits human system-library installation. Risk: item 2 (tenant authorization), item 3 (availability contracts). Commits: a756dff,5554ce5,dd45c2d.
-T4 | S6 | inline | blocked | Playwright installed and isolated reusable checks implemented; browser launch awaits human sudo for Linux dependencies. Risk: item 5 (dev dependency). Commit: dd45c2d.
+T2 | S3-S4,S6 | inline | done | Desktop Chrome and Pixel 7 emulation pass full edit/save/copy/conflict/reload flows; initial/saved screenshots visually inspected in two bounded rounds. No horizontal overflow or page errors. Commit: 5554ce5.
+T3 | S1-S6 | independent gentle-ai-verify + parent | done | Independent verifier found no violations/regressions:115 PHP tests/1915 assertions and7 JS tests passed. All S1-S6 now supported by functional, browser and visual evidence. Risk: item 2 (tenant authorization), item 3 (availability contracts). Commits: a756dff,5554ce5,dd45c2d.
+T4 | S6 | inline | done | Project Playwright and Chromium operational; isolated real-login fixtures cleaned after run; npm run test:browser exits0,2 projects passed in15.5s. Risk: item 5 (dev dependency). Commit: dd45c2d.
 
 ## Log
 L1 — Original request (verbatim):
@@ -71,6 +71,12 @@ Cada celda debe ser interactiva y permitir establecer un horario de trabajo o un
 Prioriza una interfaz compacta, intuitiva, responsive y que permita configurar toda la semana con la menor cantidad de clics posible.
 
 No introduzcas datos simulados ni componentes visuales ajenos al sistema de diseño. Valida el comportamiento funcional y responsive antes de dar por terminada la implementación.
+
+L11 — Final browser confirmation (job-8, exit0): npm run test:browser passed both Desktop Chrome1440x1000 and Pixel7 mobile-emulation projects in15.5s. Real public-interface flows verify explicit off/pending distinction, batch editing, opening-hour application, appointment-impact preview and confirmation, back/review, persisted save after reload and copying weeks; asserts no page errors and no document horizontal overflow. Final desktop saved and mobile initial/saved screenshots visually inspected; no layout correction required. Test-only fixture state cleaned. New7 JS tests pass again. Browser setup correction commit:0787e66. All feature tasks complete; unchanged pre-existing3 JS suite failures,4 npm audit alerts and1 PostgreSQL-only concurrency skip remain explicitly disclosed. No push/PR or production data mutation.
+
+L10 — First actual browser round (job-7, exit1): desktop passed complete edit/save/conflict/copy/reload flow. Mobile reached save but pointer events were intercepted by existing PWA installation/push notices. Desktop saved and mobile initial/failure screenshots inspected together: matrix/cards fit widths with existing palette. Test setup now dismisses both notices through real accessible close buttons and asserts them hidden; no forced clicks, hidden DOM or app changes. Confirmation run job-8 launched for both projects; this is second visual round, no extra polish cycle.
+
+L9 — User continuation (verbatim): «listo, puedes continuar». Reconciled canonical document and Engram mirror; npm run test:browser launched as job-7 after user confirmed Linux dependency setup. No new product scope or publishing authorization.
 
 L8 — Independent verification completed (mx5nsqod-3-jyk0): no spec violations or regressions observed. Focused115 PHP tests/1915 assertions exit0;7 JS tests exit0. S1-S5 supported; S6 browser/responsive proof remains unavailable pending interactive system dependency installation. Static browser fixture isolation checks passed. No correction requested. Parent spot check30 PHP tests/151 assertions and7 JS tests exit0. No child remains active.
 
