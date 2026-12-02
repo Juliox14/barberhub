@@ -71,7 +71,7 @@ class ModuleContainmentMatrixTest extends TestCase
                 'reports.customers' => 'GET',
             ],
             'business-hours' => ['business-hours.index' => 'GET', 'business-hours.store' => 'POST', 'business-hours.update' => 'PUT'],
-            'barber-availability' => ['barber-availability.index' => 'GET', 'barber-availability.store' => 'POST', 'barber-availability.week' => 'PUT', 'barber-availability.update' => 'PUT'],
+            'barber-availability' => ['barber-availability.index' => 'GET', 'barber-availability.store' => 'POST', 'barber-availability.week' => 'PUT', 'barber-availability.partial' => 'PUT', 'barber-availability.update' => 'PUT'],
         ];
 
         foreach ($modules as $module => $routes) {
@@ -166,7 +166,7 @@ class ModuleContainmentMatrixTest extends TestCase
         sort($expected);
         sort($actual);
 
-        $this->assertCount(60, $actual);
+        $this->assertCount(61, $actual);
         $this->assertSame($expected, $actual);
     }
 

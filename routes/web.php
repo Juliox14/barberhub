@@ -121,6 +121,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::get('/barber-availability', [TenantBarberAvailabilityController::class, 'index'])->name('tenant.barber-availability.index');
             Route::post('/barber-availability', [TenantBarberAvailabilityController::class, 'store'])->name('tenant.barber-availability.store');
             Route::put('/barber-availability/week', [TenantBarberAvailabilityController::class, 'week'])->name('tenant.barber-availability.week');
+            Route::put('/barber-availability/week/partial', [TenantBarberAvailabilityController::class, 'partial'])->name('tenant.barber-availability.partial');
             Route::put('/barber-availability/{barberAvailability}', [TenantBarberAvailabilityController::class, 'update'])->name('tenant.barber-availability.update');
         });
     });

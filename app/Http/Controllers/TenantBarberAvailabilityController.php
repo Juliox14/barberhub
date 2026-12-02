@@ -76,6 +76,14 @@ final class TenantBarberAvailabilityController extends Controller
         return response()->json($result, isset($result['stale']) || isset($result['conflicts']) ? 409 : 200);
     }
 
+    public function partial(Request $request, Barbershop $barbershop, WeeklyBarberAvailability $availability): JsonResponse
+    {
+        $this->authorizeManagement($barbershop);
+        $result = $availability->savePartial($barbershop, $request->all());
+
+        return response()->json($result, isset($result['stale']) || isset($result['conflicts']) ? 409 : 200);
+    }
+
     public function store(Request $request, Barbershop $barbershop): RedirectResponse
     {
         $this->authorizeManagement($barbershop);

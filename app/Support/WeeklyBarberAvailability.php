@@ -115,6 +115,82 @@ final class WeeklyBarberAvailability
         });
     }
 
+    /** @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function savePartial(Barbershop $barbershop, array $input): array
+    {
+        $validated = Validator::make($input, [
+            'version' => ['required', 'string', 'size:64'],
+            'confirmation' => ['nullable', 'string', 'size:64'],
+            'rows' => ['required', 'array', 'min:1'],
+            'rows.*' => ['required', 'array:barber_id,weekday,status,starts_at,ends_at'],
+            'rows.*.barber_id' => ['required', 'integer'],
+            'rows.*.weekday' => ['required', 'integer', 'between:0,6'],
+            'rows.*.status' => ['required', 'in:available,off'],
+            'rows.*.starts_at' => ['nullable', 'date_format:H:i'],
+            'rows.*.ends_at' => ['nullable', 'date_format:H:i'],
+        ])->validate();
+
+        return DB::transaction(function () use ($barbershop, $validated): array {
+            $barbers = $barbershop->barbers()->where('active', true)->orderBy('id')->lockForUpdate()->get();
+            $days = $barbershop->businessHours()->where('closed', false)
+                ->whereNotNull('opens_at')->whereNotNull('closes_at')->orderBy('weekday')->lockForUpdate()->get();
+            $barbers->load('availabilities');
+
+            if (! hash_equals($this->version($barbers, $days), $validated['version'])) {
+                return ['stale' => true, 'message' => 'La semana cambió en otra sesión. Recarga la página antes de guardar.'];
+            }
+
+            $rows = collect($validated['rows'])->keyBy(fn (array $row): string => $row['barber_id'].':'.$row['weekday']);
+            $submittedRows = count($validated['rows']);
+            $expected = $barbers->flatMap(fn (Barber $barber) => $days->map(fn (BusinessHour $day): string => $barber->id.':'.$day->weekday));
+
+            if ($rows->count() !== $submittedRows || $expected->isEmpty() || $rows->keys()->diff($expected)->isNotEmpty()) {
+                throw ValidationException::withMessages(['rows' => 'Selecciona días abiertos de barberos activos de esta barbería, sin repetir días.']);
+            }
+
+            foreach ($rows as $row) {
+                if ($row['status'] === 'available') {
+                    $day = $days->firstWhere('weekday', (int) $row['weekday']);
+                    $start = $row['starts_at'] ?? '';
+                    $end = $row['ends_at'] ?? '';
+
+                    if ($day === null || $start === '' || $end === '' || $start >= $end
+                        || $start < substr($day->opens_at, 0, 5) || $end > substr($day->closes_at, 0, 5)) {
+                        throw ValidationException::withMessages(['rows' => 'Cada horario debe tener entrada y salida válidas dentro del horario de apertura.']);
+                    }
+                }
+            }
+
+            $changed = $rows->filter(function (array $row) use ($barbers): bool {
+                $record = $barbers->firstWhere('id', (int) $row['barber_id'])->availabilities->firstWhere('weekday', (int) $row['weekday']);
+
+                return $record === null || $record->active !== ($row['status'] === 'available')
+                    || ($row['status'] === 'available' && (substr($record->starts_at, 0, 5) !== $row['starts_at'] || substr($record->ends_at, 0, 5) !== $row['ends_at']));
+            });
+            $conflicts = $this->conflicts($barbershop, $changed);
+            $confirmation = hash_hmac('sha256', json_encode([$barbershop->id, $validated['version'], $rows->sortKeys()->all(), $conflicts]), config('app.key'));
+
+            if ($conflicts !== [] && ! hash_equals($confirmation, $validated['confirmation'] ?? '')) {
+                return ['message' => 'Hay citas que quedan fuera del nuevo horario. No se cancelará ninguna cita.', 'conflicts' => $conflicts, 'confirmation' => $confirmation];
+            }
+
+            foreach ($changed as $row) {
+                $barber = $barbers->firstWhere('id', (int) $row['barber_id']);
+                $day = $days->firstWhere('weekday', (int) $row['weekday']);
+                $record = $barber->availabilities->firstWhere('weekday', (int) $row['weekday']);
+                $barber->availabilities()->updateOrCreate(['weekday' => $row['weekday']], [
+                    'active' => $row['status'] === 'available',
+                    'starts_at' => $row['status'] === 'available' ? $row['starts_at'] : ($record?->starts_at ?? $day->opens_at),
+                    'ends_at' => $row['status'] === 'available' ? $row['ends_at'] : ($record?->ends_at ?? $day->closes_at),
+                ]);
+            }
+
+            return ['message' => 'Horarios semanales guardados.', 'weekly' => $this->matrix($barbershop)];
+        });
+    }
+
     /** @param Collection<int, Barber> $barbers
      * @param  Collection<int, BusinessHour>  $days
      */
