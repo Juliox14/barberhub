@@ -43,6 +43,9 @@ Conserva la posición y altura proporcional de las citas.
 
 No reconstruyas la vista diaria. Limítate a corregir y refinar la implementación existente.
 
+#### Follow-up correction
+1. Al contraer el resumen de la jornada en la vista "día" el calendario no toma todo el ancho del contenedor como debería.
+
 ### S3
 2. Vista semanal
 
@@ -77,6 +80,20 @@ Mantener una alternativa responsive adecuada para móviles.
 Cuando se visualicen varios barberos, representa correctamente la disponibilidad individual. No marques un horario como completamente ocupado si todavía existen barberos disponibles, ni como disponible para todos si solamente algunos pueden atender una cita.
 
 El objetivo es poder identificar visualmente las citas y la disponibilidad de toda la semana sin tener que navegar individualmente por cada día.
+
+#### Follow-up correction
+2. La vista semanal tiene una mejor estructura, pero todavía presenta varios errores visuales y de usabilidad.
+Problema    Solución
+Eje de horarios inexistente    Mostrar las horas en la primera columna, igual que en la vista diaria. Actualmente solo aparece «Hora» a media altura.
+Demasiadas subdivisiones por barbero    No dividir permanentemente cada día por barbero. Distribuir lateralmente las citas únicamente cuando coincidan temporalmente e indicar la disponibilidad individual.
+Texto cortado en las citas    Adaptar el contenido al espacio disponible y mostrar información adicional mediante tooltip.
+Indicador del día actual mal dimensionado    Mostrar únicamente el número 1 dentro del círculo dorado, sin incluir «dic».
+Encabezados desalineados    Mantener todos los encabezados y el inicio de las cuadrículas a la misma altura, incluso en días cerrados.
+Disponibilidad difícil de distinguir    Mejorar el contraste entre disponibilidad total, parcial y nula.
+Colores de estados poco diferenciados    Aplicar fondos y bordes coherentes con el estado real de cada cita.
+Tipografía demasiado pequeña    Aumentar la legibilidad de los encabezados, horarios y nombres.
+Líneas de la cuadrícula inconsistentes    Utilizar un único eje temporal compartido y líneas horizontales alineadas.
+Escalabilidad deficiente    Evitar que cada barbero genere siete columnas adicionales. Con seis barberos terminaríamos con 42 subdivisiones.
 
 ### S4
 3. Vista de lista
@@ -191,8 +208,8 @@ Al finalizar, resume los cambios, las decisiones técnicas, las pruebas ejecutad
 
 ## Tasks
 - T1 | S4,S5,S7,S8 | Backend period metrics and regression coverage | route: worker (backend) | done; behavioral RED expected3 got1; GREEN7/7,61assertions; parent rerun passed | commit: cb09bb9 (122 authored code/test diff lines; tracking document included separately)
-- T2 | S1-S8 | Daily refinements, weekly temporal grid, sortable list and role presentation with tests | route: worker (frontend) | done; GREEN28/28, finalHTTP23/23+150assertions, fullPHP791pass/1skip; Vite+Blade pass | commit: cb79cdf (463 authored diff lines)
-- T3 | S1-S8 | Integration regression, independent risk verification and browser/reference validation | route: parent + verifier | partial; blocked awaiting browser capability for visual checks; independent PHP setup exhausted; automated results in L9 | commit: evidence for cb09bb9 + cb79cdf
+- T2 | S1-S8 | Daily refinements, weekly temporal grid, sortable list and role presentation with tests | route: worker (frontend) | done; S2/S3 follow-up verified in real Chromium, independent Node and baseline differential; L10-L15 | prior commit: cb79cdf; correction commit: pending
+- T3 | S1-S8 | Integration regression, independent risk verification and browser/reference validation | route: parent + verifier | partial; current correction verified, global matrix not fully approved: existing shared-header mobile overflow, unavailable light theme and three unrelated baseline JS failures; L15 | commit: evidence pending
 
 ## Log
 ### L1 — Original request
@@ -402,3 +419,56 @@ Sort-link correction implemented real SSR anchors + reactive date/view/filter UR
 Final broad JavaScript exit1:145tests,142passed,3failed; baseline135tests,132passed,same3failed. Pre-existing failures: public-booking-calendar.test.js disabled-date#e5e7eb expectation; push-events.test.mjs and pwa-controls.test.mjs missing VM dynamic-import callback. No unrelated source/test changes. Source exports/helpers unchanged outside agenda. Independent checker established Node27/27 before bounded link correction; no valid independentPHP verdict because scratch preparation exhausted its one fix. Parent HTTP/fullsuite passes do not retroactively become independentPHP proof.
 All requested browser scenarios and rendered comparison against the3references remain NOT VERIFIED: daily expanded/collapsed;1/2/manybarbers; weekly simultaneous appointments/different durations/individual hours/closed+emptydays; daily+weeklymetrics; sparse+dense list; owner/barber; desktop/tablet/mobile; light/dark. Reference PNGs inspected visually before edits, not just existence checks. No browser packages/binaries/CDP/navigation tools available, no dependency installation or secret/DB setup attempted. Code uses existing appearance tokens but actual light/dark rendering not approved. Overall delivery is implemented+functionallychecked with partial visual/independent proof, not fullS1–S8approval.
 Risk: item3 — agenda shared geometry/availability/presentation helpers also support existing create/drag/reschedule behavior; existing exact appointment matching retained and tested. No scheduler/permissions/tenant isolation/business rules changed. No dependencies, simulated final data, push, PR or merge. Existing user's dirty layout/untracked files preserved. Frontend coherent slice is463authored source/test diff lines; advisory400 target exceeded slightly to keep common weekly/day/list implementation and regression tests together rather than artificial splitting.
+
+### L10 — User-reported daily and weekly bugs (new request)
+Hay dos bugs que necesitamos corregir, te dejaré referencias visuales en references.
+
+1. Al contraer el resumen de la jornada en la vista "día" el calendario no toma todo el ancho del contenedor como debería.
+2. La vista semanal tiene una mejor estructura, pero todavía presenta varios errores visuales y de usabilidad.
+Problema    Solución
+Eje de horarios inexistente    Mostrar las horas en la primera columna, igual que en la vista diaria. Actualmente solo aparece «Hora» a media altura.
+Demasiadas subdivisiones por barbero    No dividir permanentemente cada día por barbero. Distribuir lateralmente las citas únicamente cuando coincidan temporalmente e indicar la disponibilidad individual.
+Texto cortado en las citas    Adaptar el contenido al espacio disponible y mostrar información adicional mediante tooltip.
+Indicador del día actual mal dimensionado    Mostrar únicamente el número 1 dentro del círculo dorado, sin incluir «dic».
+Encabezados desalineados    Mantener todos los encabezados y el inicio de las cuadrículas a la misma altura, incluso en días cerrados.
+Disponibilidad difícil de distinguir    Mejorar el contraste entre disponibilidad total, parcial y nula.
+Colores de estados poco diferenciados    Aplicar fondos y bordes coherentes con el estado real de cada cita.
+Tipografía demasiado pequeña    Aumentar la legibilidad de los encabezados, horarios y nombres.
+Líneas de la cuadrícula inconsistentes    Utilizar un único eje temporal compartido y líneas horizontales alineadas.
+Escalabilidad deficiente    Evitar que cada barbero genere siete columnas adicionales. Con seis barberos terminaríamos con 42 subdivisiones.
+
+Parent visually inspected new references/agenda-diaria-bug.png and references/agenda-semanal-bugs.png before any follow-up source edit. Earlier screenshot filenames were replaced in references; preserve new human assets. Current baseline9732a9d. Existing independentPHP setup allowance exhausted applies to old candidate, do not automatically retry its scratch setup. New corrections require reproducible failing evidence and fresh bounded functional checks, not another whole-module redesign. RDD remains off; no push. Previous fixed-barber-lane implementation decision L6 is superseded by the explicit new requirement: only temporal overlaps create lateral appointment lanes; availability stays individually identifiable without permanent subdivisions. No backend need identified; explorer diagnosing actual grid layout failures before writer.
+
+### L11 — Human authorized temporary browser validation
+User selected ask_user_choice value allow_temporary_browser: «Sí, usar un navegador temporal». Exact question: «Para comprobar estos fallos de layout de verdad, ¿autorizás instalar un navegador de prueba y su herramienta de automatización únicamente en una carpeta temporal de /tmp, sin cambiar las dependencias del proyecto?». Consent confined to temporary /tmp browser/automation setup, no repository dependencies or real-data mutations. Backgroundjob12 installs Playwright+Chromium to session-created /tmp/barvel-agenda-browser.*. Plan: reproduce reported existing layout defects in a real browser using isolated ephemeral SQLite fixtures before source correction, then validate fixes visually. Do not treat old browser-unavailable limitation as permanent if this setup succeeds.
+
+### L12 — Browser setup diagnosis (not product verdicts)
+Temporary Chromium first launch failed127missinglibasound.so.2; only missinglibrary confirmed byldd. Downloaded libasound2t64 package and extracted to temp sysroot (no OS install); LD_LIBRARY_PATH then Chromium159launch passed. Isolated real Laravel app has separate tempSQLite+storage/sessions/views and6factorybarbers with differing hours, closedSunday and variedstatus/durations. Browser first reproduction attempt timedout waiting networkidle (app network activity/externalfont), changed readiness to DOM+Alpine. Next attempt reached native single-device session transfer confirmation; diagnostic proved status200 «Ya hay una sesión abierta», not invalidcredentials. Updated browser flow to click actual «Cambiar a este dispositivo», no middleware bypass. Reproductionjob18 now running before production edits. Worker started test-first preparation with explicit source-write barrier until parent BROWSER BASELINE READY. Externalfontsbunny request blocked in test browser to avoid non-deterministic network waits; native project localfonts/CSS/assets otherwise untouched.
+
+### L13 — Actual browser RED and root causes confirmed
+Authenticated Chromiumjob18 exit1,0pageerrors. Measured daily workspace1364px versuscalendar1044px aftercollapse; data-summary-open attribute null and gridcolumns1044px320px. Week has9hourlabels but document.elementFromPoint returns agenda-week__corner overfirsthour (z/rowstretch occlusion);6barbers generate42permanenttracks, eachday576px and week extends>4000px; todaylabel «2dic» includesmonth. Captured and parent visually inspected /tmp/barvel-agenda-browser.cRoGkt/before-day-collapsed.png and before-week.png; reportbefore-report.json. All7bodybaselines aligned in thisspecificfixture (not asserted reproduction ofSundaymisalignment), originalusercapture still requires uniformheaderstructure.
+Worker initially blocked before sourcewrites on3externalpackage skills; parent repaired handoff with exact registry ## Skills to load before work and read-only grants for those exacttaskskillfiles under skill exception. Continuedsameworker/candidate; no wideningedit scope/guardbypass. Parent sourcewritebarrier released only afteractualbrowserRED. No human actionneeded for implementationpreparation.
+
+### L14 — First corrected browser pass and interaction evidence
+Worker self-test: RED 26/29 (missing new chooser and superseded fixed-lane expectations), GREEN 30/30 after snapshotting the dragged appointment ID before dragend and ignoring its own busy interval. Scoped whitespace check passed. Vite job19 passed (1.44s). Fresh independent read-only Node verification passed 30/30, including an isolated temporary copy; no source blockers and no retry of the old PHP setup.
+
+Chromium first pass (job20): collapsed daily calendar fills the 1364px workspace; 1/2/6 barbers have seven day columns, zero permanent tracks, nine visible hour labels, equal header/body baselines, and a numeric current-day circle. Width is independent of barber count. State fills differ and titles carry complete information. Tablet containment passed. Failures: mobile page width471 at viewport390; premature expanded-focus assertion before Alpine nextTick. Parent inspected screenshots and found clipped 30/45min metadata and appointment right edges covered by the availability rail.
+
+Actual interaction job21 passed: bounded nextTick focus restoration; full/partial/none have distinct computed backgrounds; two individual chooser options with one disabled; chooser focus and Escape return correctly; free-barber selection opens the existing form with barber7 and starts_at2026-12-08T09:00. No saved creation or real-data mutation. Zero JavaScript page errors.
+
+One bounded visual correction batch addressed observed content fit, rail reservation, mobile date-control overflow, and existing semantic colors. No third polish round authorized.
+
+### L15 — Final correction, verification, and explicit limits
+Second/final visual confirmation job23: 28/29 checks passed. Daily workspace/calendar1364/1364; seven columns with1/2/6 barbers and zero fixed tracks; shared hours visible, header heights and grid starts aligned including Sunday; current-day circle numeric. Visible rows in15/30/45/90min appointment blocks fit their proportional heights. All appointment bounds end before the reserved availability rail. State fills use existing Tailwind semantics. Parent inspected final daily-collapsed, weekly-six-barber and mobile screenshots.
+
+The remaining failed whole-page mobile assertion reports428px at viewport390, while the agenda itself is358px and its date control now truncates inside bounds. Read-only diagnosis job27 reproduces exactly428px on both Agenda and Inicio: the shared header logout button ends at x428.47. That shared layout is an unrelated preexisting dirty file and was deliberately preserved. No extra visual sweep or unauthorized shell fix followed.
+
+Job25 actual interactions passed again; native browser drag through the chooser was accepted by the unchanged scheduler and preserved appointment id6, duration45, status scheduled and record count2→2 while moving to barber8 at12:00–12:45. Temporary SQLite only. Parent differential script compared the public daily drop behavior against9732a9d for valid, own-busy-ignore, occupied, outside-hours, non-reschedulable, failed-save, and own-role cases: all seven have identical stdout, stderr and exit status; payloads/refresh/no-write behavior unchanged. Temporary script, never a committed test reading Git history.
+
+Final Vite job22 passed (1.32s), Blade cache passed, focused PHP11/11 with83 assertions passed, focused Node30/30 passed. Its overall exit2 was solely a trailing blank in the verbatim request log; removed trailing whitespace and git diff --check then passed. Full PHP job24:791 passed,1 skipped,6,933 assertions, exit0. Broad JS job28:141/144 passed, exit1; same three baseline failures in public-booking-calendar.test.js (expects literal #e5e7eb), push-events.test.mjs and pwa-controls.test.mjs (ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING). No unrelated modules or tests changed. Job26's glob matched only agenda; it is focused coverage, not a second full-suite pass.
+
+Remaining functional matrix job29 passed: list with2 and30 temporary records on desktop,30 mobile rows contained in agenda; real metrics50% for the day and8.3% weighted across the week; owner scope and native barber login (Mi agenda, only its two records and one barber, seven weekly columns). Parent inspected list-few/list-many/barber-week screenshots. Thirty additional list fixtures use actual factories in temporary SQLite and valid45min slots within all six work windows; no production/demo data added.
+
+S6/S8 appearance limitation: bounded read-only explorer found no tenant light/dark selector, config, factory state, data-theme, .dark or prefers-color-scheme mechanism; the shell is fixed dark with theme-color#0C0B09. Dark rendered checks passed. Light-mode validation is unavailable and is NOT approved; implementing a new theme is outside this correction. No external/system/project dependency installed beyond the expressly authorized /tmp browser setup. Scheduler, backend, metrics logic, permissions, tenant guards and unrelated dirty/untracked files preserved.
+
+Risk: item3 — existing daily drop shares the extracted rescheduleAt helper with weekly chooser rescheduling. Independent verification, seven-case baseline differential, actual scheduler drag, Node and PHP regressions cover that preserved contract. RDD remains off (clone_local); no native review started. No push.

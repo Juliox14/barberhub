@@ -57,6 +57,8 @@ export function createAgenda(initial, endpoint) {
         rescheduleStart: '',
         rescheduleBarber: '',
         dragging: null,
+        weekChooser: null,
+        weekChooserTrigger: null,
         requestNumber: 0,
         timer: null,
         controller: null,
@@ -226,12 +228,8 @@ export function createAgenda(initial, endpoint) {
         },
         weekStyle(item) {
             const geometry = blockGeometry(item, this.firstMinute);
-            const barberIndex = this.visibleBarbers.findIndex(barber => barber.id === item.barber_id);
-            const barberCount = Math.max(1, this.visibleBarbers.length);
-            const { lane, lanes } = layoutBlocks(this.appointmentsFor(item.date, item.barber_id))[item.id];
-            const left = (barberIndex + lane / lanes) * 100 / barberCount;
-            const right = (barberCount - barberIndex - 1 + (lanes - lane - 1) / lanes) * 100 / barberCount;
-            return { top: `${geometry.top}px`, height: `${geometry.height}px`, left: `calc(${left}% + 2px)`, right: `calc(${right}% + 2px)` };
+            const { lane, lanes } = layoutBlocks(this.weekAppointments(item.date))[item.id];
+            return { top: `${geometry.top}px`, height: `${geometry.height}px`, left: `calc(${lane * 100 / lanes}% + 2px)`, right: `calc(${(lanes - lane - 1) * 100 / lanes}% + 2px)` };
         },
         weekAvailability(day, minute) {
             if (!day || day.closed) { return []; }
@@ -242,6 +240,54 @@ export function createAgenda(initial, endpoint) {
             const available = availability.filter(item => item.available).length;
             if (!availability.length || available === 0) { return 'unavailable'; }
             return available === availability.length ? 'available' : 'partial';
+        },
+        weekAvailabilityLabel(day, minute) {
+            const options = this.weekChooserOptions(day, minute);
+            const available = options.filter(option => option.available).length;
+            if (!options.length || !available) { return 'sin barberos disponibles'; }
+            return available === options.length ? `disponible para ${available} ${available === 1 ? 'barbero' : 'barberos'}` : `disponibilidad parcial, ${available} de ${options.length} barberos`;
+        },
+        weekChooserOptions(day, minute, ignoreId = null) {
+            if (!day || day.closed) { return []; }
+            return this.visibleBarbers.map(barber => {
+                const window = (day.windows || []).find(item => Number(item.barber_id) === barber.id && minute >= item.start && minute + 15 <= item.end) || null;
+                return {
+                    barberId: barber.id,
+                    barberName: barber.name,
+                    available: !!window && this.available(day, barber.id, minute, ignoreId),
+                    window: window ? { start: window.start, end: window.end } : null,
+                };
+            });
+        },
+        openWeekChooser(day, minute, trigger = null) {
+            this.weekChooser = { day, minute, appointmentId: this.dragging };
+            this.weekChooserTrigger = trigger || document.activeElement;
+            this.lastTrigger = this.weekChooserTrigger;
+            this.$nextTick(() => {
+                const dialog = [...(this.$refs.weekCalendar?.querySelectorAll('.agenda-week__chooser') || [])].find(element => element.getClientRects().length);
+                dialog?.querySelector('button:not(:disabled)')?.focus();
+            });
+        },
+        closeWeekChooser() {
+            const trigger = this.weekChooserTrigger;
+            this.weekChooser = null;
+            this.weekChooserTrigger = null;
+            trigger?.focus();
+        },
+        chooseWeekBarber(day, barberId, minute) {
+            const appointmentId = this.weekChooser?.appointmentId ?? this.dragging;
+            const option = this.weekChooserOptions(day, minute, appointmentId).find(item => item.barberId === Number(barberId));
+            if (!option?.available) { return false; }
+            const appointment = appointmentId && this.data.appointments.find(item => item.id === appointmentId);
+            if (appointment?.can_reschedule) {
+                this.dragging = null;
+                this.closeWeekChooser();
+                this.rescheduleAt(day, barberId, minute, appointment);
+            } else {
+                this.closeWeekChooser();
+                this.createAt(day, barberId, minute);
+            }
+            return true;
         },
         slotPast(day, minute) {
             return !!day && (day.date < this.data.today || (day.date === this.data.today && minute < this.nowMinute));
@@ -459,12 +505,15 @@ export function createAgenda(initial, endpoint) {
             const item = this.data.appointments.find(value => value.id === this.dragging);
             this.dragging = null;
             if (!item?.can_reschedule || !this.available(day, barberId, minute, item.id)) { return; }
+            await this.rescheduleAt(day, barberId, minute, item);
+        },
+        async rescheduleAt(day, barberId, minute, item) {
+            if (!item?.can_reschedule || !this.available(day, barberId, minute, item.id)) { return false; }
             const form = this.csrfForm();
             form.set('starts_at', `${day.date}T${this.time(minute)}`);
             if (this.data.permissions.manage) { form.set('barber_id', barberId); }
-            if (await this.mutate(item.urls.reschedule, form, 'PUT')) {
-                await this.load(false);
-            }
+            if (await this.mutate(item.urls.reschedule, form, 'PUT')) { await this.load(false); return true; }
+            return false;
         },
     };
 }

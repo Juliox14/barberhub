@@ -251,6 +251,56 @@ test('weekly availability preserves each barber work window instead of collapsin
     assert.equal(agenda.weekSlotState(closed, 555), 'unavailable');
 });
 
+test('weekly availability chooser exposes each barber and refuses unavailable selections', () => {
+    const day = { date: '2026-10-05', closed: false, windows: [
+        { barber_id: 1, start: 540, end: 720 },
+        { barber_id: 2, start: 630, end: 780 },
+        { barber_id: 3, start: 540, end: 720 },
+    ] };
+    const agenda = createAgenda({ date: day.date, now: '2026-10-05T08:00', view: 'week', filters: {}, barbers: [{ id: 1, name: 'Gravy' }, { id: 2, name: 'Sheco' }, { id: 3, name: 'Gray' }], busy: [
+        { id: 7, date: day.date, barber_id: 1, start: 540, end: 600 },
+        { id: 8, date: day.date, barber_id: 3, start: 540, end: 600 },
+    ], days: [day] }, '/agenda');
+    const created = [];
+    agenda.createAt = (...args) => created.push(args);
+
+    assert.deepEqual(agenda.weekChooserOptions(day, 615), [
+        { barberId: 1, barberName: 'Gravy', available: true, window: { start: 540, end: 720 } },
+        { barberId: 2, barberName: 'Sheco', available: false, window: null },
+        { barberId: 3, barberName: 'Gray', available: true, window: { start: 540, end: 720 } },
+    ]);
+    assert.equal(agenda.weekSlotState(day, 615), 'partial');
+    assert.equal(agenda.chooseWeekBarber(day, 2, 615), false);
+    assert.deepEqual(created, []);
+    assert.equal(agenda.chooseWeekBarber(day, 1, 615), true);
+    assert.deepEqual(created, [[day, 1, 615]]);
+    assert.equal(agenda.chooseWeekBarber({ ...day, closed: true }, 2, 645), false);
+    assert.deepEqual(created, [[day, 1, 615]]);
+});
+
+test('weekly drag drop keeps its appointment selection through dragend and chooser selection', () => {
+    const day = { date: '2026-10-05', windows: [{ barber_id: 1, start: 540, end: 720 }] };
+    const appointment = { id: 9, date: day.date, barber_id: 1, start: 615, end: 660, can_reschedule: true };
+    const focused = [];
+    const agenda = createAgenda({ date: day.date, now: '2026-10-05T08:00', view: 'week', filters: {}, barbers: [{ id: 1, name: 'Gravy' }], days: [day], busy: [{ id: 9, date: day.date, barber_id: 1, start: 615, end: 660 }], appointments: [appointment] }, '/agenda');
+    agenda.$nextTick = callback => callback();
+    agenda.$refs = { weekCalendar: { querySelectorAll: () => [] } };
+    agenda.rescheduleAt = (...args) => { agenda.rescheduled = args; };
+    agenda.createAt = (...args) => { agenda.created = args; };
+    const dropTarget = { focus: () => focused.push('drop-target') };
+    agenda.dragging = appointment.id;
+
+    agenda.openWeekChooser(day, 615, dropTarget);
+    agenda.dragging = null;
+
+    assert.equal(agenda.weekChooser.appointmentId, appointment.id);
+    assert.equal(agenda.weekChooserOptions(day, 615, agenda.weekChooser.appointmentId)[0].available, true);
+    assert.equal(agenda.chooseWeekBarber(day, 1, 615), true);
+    assert.deepEqual(agenda.rescheduled, [day, 1, 615, appointment]);
+    assert.equal(agenda.created, undefined);
+    assert.deepEqual(focused, ['drop-target']);
+});
+
 test('available week slots prefill the selected date and barber while exact appointment matching stays intact', () => {
     const agenda = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: [{ id: 1 }], appointments: [
         { id: 1, date: '2026-10-05', barber_id: 1 },
@@ -269,34 +319,33 @@ test('available week slots prefill the selected date and barber while exact appo
     assert.deepEqual(agenda.weekAppointments('2026-10-05').map(item => item.id), [1]);
 });
 
-test('weekly appointments stay inside each barber track whether alone or in a three-barber view', () => {
-    const agenda = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: [{ id: 1 }, { id: 2 }, { id: 3 }], days: [{ date: '2026-10-05', opens_at: 540, closes_at: 1080, windows: [] }], appointments: [
-        { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 615 },
-        { id: 2, date: '2026-10-05', barber_id: 2, start: 630, end: 675 },
-    ] }, '/agenda');
+test('week appointments use overlap-only lanes across all visible barbers, independent of barber count', () => {
+    for (const barberCount of [1, 2, 6]) {
+        const agenda = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: Array.from({ length: barberCount }, (_, index) => ({ id: index + 1 })), days: [{ date: '2026-10-05', opens_at: 540, closes_at: 1080, windows: [] }], appointments: [
+            { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 615 },
+            { id: 2, date: '2026-10-05', barber_id: barberCount, start: 630, end: 675 },
+        ] }, '/agenda');
 
-    agenda.data.barbers = [{ id: 1 }, { id: 2 }];
-    agenda.data.appointments = [agenda.data.appointments[0]];
-    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '56.25px', left: 'calc(0% + 2px)', right: 'calc(50% + 2px)' });
-    agenda.data.appointments = [{ id: 3, date: '2026-10-05', barber_id: 2, start: 570, end: 615 }];
-    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '56.25px', left: 'calc(50% + 2px)', right: 'calc(0% + 2px)' });
-    agenda.data.barbers = [{ id: 1 }, { id: 2 }, { id: 3 }];
-    agenda.data.appointments = [
-        { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 615 },
-        { id: 2, date: '2026-10-05', barber_id: 2, start: 630, end: 675 },
-    ];
-    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '56.25px', left: 'calc(0% + 2px)', right: 'calc(66.66666666666667% + 2px)' });
-    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[1]), { top: '112.5px', height: '56.25px', left: 'calc(33.333333333333336% + 2px)', right: 'calc(33.333333333333336% + 2px)' });
+        assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '56.25px', left: 'calc(0% + 2px)', right: 'calc(0% + 2px)' });
+        assert.deepEqual(agenda.weekStyle(agenda.data.appointments[1]), { top: '112.5px', height: '56.25px', left: 'calc(0% + 2px)', right: 'calc(0% + 2px)' });
+    }
+
+    const overlapping = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }, { id: 6 }], days: [{ date: '2026-10-05', opens_at: 540, closes_at: 1080, windows: [] }], appointments: [
+        { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 630 },
+        { id: 2, date: '2026-10-05', barber_id: 6, start: 600, end: 645 },
+    ] }, '/agenda');
+    assert.deepEqual(overlapping.weekStyle(overlapping.data.appointments[0]), { top: '37.5px', height: '75px', left: 'calc(0% + 2px)', right: 'calc(50% + 2px)' });
+    assert.deepEqual(overlapping.weekStyle(overlapping.data.appointments[1]), { top: '75px', height: '56.25px', left: 'calc(50% + 2px)', right: 'calc(0% + 2px)' });
 });
 
-test('weekly overlaps by one barber split only that barber lane', () => {
+test('weekly overlaps use shared lateral lanes even when assigned to the same barber', () => {
     const agenda = createAgenda({ date: '2026-10-05', view: 'week', filters: {}, barbers: [{ id: 1 }, { id: 2 }], days: [{ date: '2026-10-05', opens_at: 540, closes_at: 1080, windows: [] }], appointments: [
         { id: 1, date: '2026-10-05', barber_id: 1, start: 570, end: 630 },
         { id: 2, date: '2026-10-05', barber_id: 1, start: 585, end: 615 },
     ] }, '/agenda');
 
-    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '75px', left: 'calc(0% + 2px)', right: 'calc(75% + 2px)' });
-    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[1]), { top: '56.25px', height: '37.5px', left: 'calc(25% + 2px)', right: 'calc(50% + 2px)' });
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[0]), { top: '37.5px', height: '75px', left: 'calc(0% + 2px)', right: 'calc(50% + 2px)' });
+    assert.deepEqual(agenda.weekStyle(agenda.data.appointments[1]), { top: '56.25px', height: '37.5px', left: 'calc(50% + 2px)', right: 'calc(0% + 2px)' });
 });
 
 test('weekly current-time indicator follows the current day inside the selected week', () => {
