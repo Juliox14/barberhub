@@ -110,16 +110,14 @@ class TenantDashboardPresentationTest extends TestCase
             ->assertSee('form="business-hour-update-'.$businessHour->id.'"', false)
             ->assertSee('form="business-hour-create"', false);
 
-        $availability = $barber->availabilities->first();
         $this->get(route('tenant.barber-availability.index', $barbershop, false))
             ->assertOk()
-            ->assertSee('id="create-availability-title"', false)
-            ->assertSee('method="POST" action="'.route('tenant.barber-availability.store', $barbershop).'"', false)
-            ->assertSee('id="availability-'.$availability->id.'-title"', false)
-            ->assertSee('action="'.route('tenant.barber-availability.update', [$barbershop, $availability]).'"', false)
-            ->assertSee('name="_method" value="PUT"', false)
-            ->assertSee('form="availability-update-'.$availability->id.'"', false)
-            ->assertSee('form="availability-create"', false);
+            ->assertSee('id="availability-editor-title"', false)
+            ->assertSee('Disponibilidad semanal')
+            ->assertSee('Guardar cambios')
+            ->assertDontSee('Agregar disponibilidad')
+            ->assertDontSee('form="availability-create"', false)
+            ->assertViewHas('weekly', fn (array $weekly): bool => $weekly['barbers'][0]['days'][0]['status'] === 'available');
 
         $this->get(route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => '2026-10-05'], false))
             ->assertOk()
@@ -208,7 +206,7 @@ class TenantDashboardPresentationTest extends TestCase
         $this->assertStringContainsString('value="19:00"', $this->formMarkup($editResponse, 'business-hour-update-'.$businessHour->id));
     }
 
-    public function test_invalid_availability_create_and_update_reopen_only_the_matching_panel(): void
+    public function test_legacy_availability_validation_does_not_reopen_removed_individual_panels(): void
     {
         $barbershop = Barbershop::factory()->create();
         $owner = User::factory()->create();
@@ -250,9 +248,10 @@ class TenantDashboardPresentationTest extends TestCase
             ->assertSessionHasErrors('weekday');
 
         $createResponse = $this->get(route('tenant.barber-availability.index', $barbershop, false));
-        $this->assertOnlySlideOverOpen($createResponse, 'create-availability');
-        $this->assertStringContainsString('value="10:00"', $this->formMarkup($createResponse, 'availability-create'));
-        $createResponse->assertSee('value="09:00"', false);
+        $createResponse->assertSee('id="availability-editor-title"', false)
+            ->assertDontSee('id="create-availability-title"', false)
+            ->assertViewHas('weekly', fn (array $weekly): bool => $weekly['barbers'][0]['days'][0]['starts_at'] === '09:00');
+        $this->assertDatabaseCount('barber_availabilities', 2);
 
         $editContext = 'availability-'.$availability->id;
         $this->from(route('tenant.barber-availability.index', $barbershop, false))
@@ -267,12 +266,11 @@ class TenantDashboardPresentationTest extends TestCase
             ->assertSessionHasErrors('starts_at');
 
         $editResponse = $this->get(route('tenant.barber-availability.index', $barbershop, false));
-        $editResponse->assertSee('action="'.route('tenant.barber-availability.update', [$barbershop, $availability]).'"', false)
-            ->assertSee('name="_method" value="PUT"', false)
-            ->assertSee('form="availability-update-'.$availability->id.'"', false)
-            ->assertSee('id="starts-at-'.$otherAvailability->id.'" name="starts_at" type="time" value="10:00"', false);
-        $this->assertOnlySlideOverOpen($editResponse, $editContext);
-        $this->assertStringContainsString('value="17:30"', $this->formMarkup($editResponse, 'availability-update-'.$availability->id));
+        $editResponse->assertSee('id="availability-editor-title"', false)
+            ->assertDontSee('id="availability-'.$availability->id.'-title"', false)
+            ->assertViewHas('weekly', fn (array $weekly): bool => $weekly['barbers'][0]['days'][0]['starts_at'] === '09:00' && $weekly['barbers'][0]['days'][1]['starts_at'] === '10:00');
+        $this->assertDatabaseHas('barber_availabilities', ['id' => $availability->id, 'starts_at' => '09:00', 'ends_at' => '17:00']);
+        $this->assertDatabaseHas('barber_availabilities', ['id' => $otherAvailability->id, 'starts_at' => '10:00', 'ends_at' => '16:00']);
     }
 
     public function test_invalid_service_create_reopens_its_panel_without_replacing_existing_service_values(): void

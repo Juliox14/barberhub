@@ -24,6 +24,7 @@ class TenantBarberAvailabilityManagementTest extends TestCase
         Membership::factory()->for($owner)->for($barbershop)->create(['role' => Membership::ROLE_OWNER]);
         Membership::factory()->for($admin)->for($barbershop)->create(['role' => Membership::ROLE_ADMIN]);
         $barber = Barber::factory()->for($barbershop)->for($barberUser, 'user')->create(['display_name' => 'Carlos B.']);
+        BusinessHour::factory()->for($barbershop)->create(['weekday' => BusinessHour::WEEKDAY_MONDAY]);
         BarberAvailability::factory()->for($barber)->create([
             'weekday' => BusinessHour::WEEKDAY_MONDAY,
             'starts_at' => '09:00',

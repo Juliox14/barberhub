@@ -8,6 +8,7 @@ use App\Models\BarberAvailability;
 use App\Models\Barbershop;
 use App\Models\BusinessHour;
 use App\Models\Membership;
+use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -163,6 +164,25 @@ class WeeklyBarberAvailabilityTest extends TestCase
         Membership::factory()->for($stranger)->create(['role' => Membership::ROLE_OWNER]);
         $this->actingAs($stranger)->putJson($this->endpoint($shop), compact('rows', 'version'))->assertForbidden();
         $this->assertDatabaseCount('barber_availabilities', 0);
+    }
+
+    public function test_saved_week_controls_public_slots_and_operational_booking_without_fallbacks(): void
+    {
+        [$shop, $barber] = $this->week();
+        $this->travelTo('2026-11-02 08:00:00 UTC');
+        $service = Service::factory()->for($shop)->create(['duration_minutes' => 30]);
+        $barber->services()->syncWithoutDetaching([$service->id]);
+        $url = route('public.availability', ['barbershop' => $shop->slug, 'barber_id' => $barber->id, 'service_id' => $service->id, 'date' => '2026-11-02']);
+        $this->getJson($url)->assertOk()->assertExactJson(['slots' => []]);
+        $rows = $this->rows($barber);
+        $rows[0]['ends_at'] = '11:00';
+        $rows[1]['status'] = 'off';
+        $this->saveWeek($shop, $rows)->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonCount(3, 'slots')->assertJsonPath('slots.0.starts_at', '2026-11-02T10:00');
+        $this->getJson(route('public.availability', ['barbershop' => $shop->slug, 'barber_id' => $barber->id, 'service_id' => $service->id, 'date' => '2026-11-03']))->assertOk()->assertExactJson(['slots' => []]);
+        $this->post(route('tenant.appointments.store', $shop, false), ['barber_id' => $barber->id, 'service_id' => $service->id, 'starts_at' => '2026-11-02T10:00'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('appointments', ['barber_id' => $barber->id, 'starts_at' => '2026-11-02 10:00:00', 'status' => Appointment::STATUS_SCHEDULED]);
+        $this->getJson($url)->assertOk()->assertExactJson(['slots' => [['starts_at' => '2026-11-02T10:30', 'barber_id' => $barber->id, 'barber_name' => $barber->display_name]]]);
     }
 
     private function week(): array
