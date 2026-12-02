@@ -114,7 +114,8 @@ class TenantDashboardPresentationTest extends TestCase
             ->assertOk()
             ->assertSee('id="availability-editor-title"', false)
             ->assertSee('Disponibilidad semanal')
-            ->assertSee('Guardar cambios')
+            ->assertSee('Guardar horario')
+            ->assertDontSee('Guardar cambios')
             ->assertDontSee('Agregar disponibilidad')
             ->assertDontSee('form="availability-create"', false)
             ->assertViewHas('weekly', fn (array $weekly): bool => $weekly['barbers'][0]['days'][0]['status'] === 'available');

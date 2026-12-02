@@ -8,12 +8,13 @@ const minutes = value => {
 export function createWeeklyAvailability(initial, endpoint) {
     return {
         ...clone(initial),
-        baseline: clone(initial.barbers),
         endpoint,
         transport: (...args) => fetch(...args),
         editingBarber: null,
         targets: [],
         draft: { status: 'available', starts_at: '', ends_at: '' },
+        useOpeningHours: false,
+        draftRows: null,
         editorError: '',
         message: '',
         error: '',
@@ -23,19 +24,11 @@ export function createWeeklyAvailability(initial, endpoint) {
         stale: false,
         copyFrom: '',
         copyTo: [],
+        copyWarning: '',
         get rows() { return this.barbers.flatMap(barber => barber.days); },
-        get pending() { return this.rows.filter(row => row.status === 'pending').length; },
-        get invalid() { return this.rows.filter(row => row.status === 'available' && !this.valid(row)).length; },
-        get changedCount() { return this.rows.filter(row => this.isChanged(row)).length; },
-        get dirty() { return this.changedCount > 0; },
-        get canSave() { return this.dirty && !this.pending && !this.invalid && !this.saving && !this.stale; },
         get totalHours() { return this.barbers.reduce((total, barber) => total + Number(this.hours(barber)), 0).toLocaleString('es', { maximumFractionDigits: 2 }); },
         cell(barberId, weekday) { return this.barbers.find(barber => barber.id === Number(barberId))?.days.find(day => day.weekday === Number(weekday)); },
         day(weekday) { return this.days.find(day => day.weekday === Number(weekday)); },
-        isChanged(row) {
-            const before = this.baseline.find(barber => barber.id === row.barber_id)?.days.find(day => day.weekday === row.weekday);
-            return JSON.stringify(before) !== JSON.stringify(row);
-        },
         valid(row) {
             if (row.status === 'off') return true;
             const day = this.day(row.weekday);
@@ -48,80 +41,141 @@ export function createWeeklyAvailability(initial, endpoint) {
             return String(Math.round(total / 60 * 100) / 100);
         },
         workdays(barber) { return barber.days.filter(day => day.status === 'available').length; },
+        coverage(weekday) {
+            const available = this.barbers.map(barber => this.cell(barber.id, weekday)).filter(row => row?.status === 'available' && this.valid(row));
+            const total = available.reduce((sum, row) => sum + minutes(row.ends_at) - minutes(row.starts_at), 0);
+            return { barbers: available.length, hours: String(Math.round(total / 60 * 100) / 100) };
+        },
         label(row) {
             if (row.status === 'pending') return 'Sin configurar';
             if (row.status === 'off') return 'Día libre';
             return `${row.starts_at} – ${row.ends_at}`;
         },
-        changed() { this.confirmation = null; this.conflicts = []; this.error = ''; this.message = ''; },
-        openEditor(barberId, weekday) {
+        clearFeedback() { this.confirmation = null; this.conflicts = []; this.error = ''; this.message = ''; },
+        openEditor(barberId, weekday = null, action = 'edit') {
             this.editingBarber = this.barbers.find(barber => barber.id === Number(barberId));
-            this.targets = [Number(weekday)];
-            const row = this.cell(barberId, weekday);
-            this.draft = { status: row.status === 'off' ? 'off' : 'available', starts_at: row.starts_at || this.day(weekday).opens_at, ends_at: row.ends_at || this.day(weekday).closes_at };
+            this.targets = weekday === null
+                ? (action === 'edit' ? this.editingBarber.days.filter(day => day.status !== 'pending').map(day => day.weekday) : this.days.map(day => day.weekday))
+                : [Number(weekday)];
+            if (!this.targets.length) this.targets = this.days.map(day => day.weekday);
+            this.draftRows = weekday === null && action === 'edit'
+                ? Object.fromEntries(this.editingBarber.days.filter(day => day.status !== 'pending').map(day => [day.weekday, { status: day.status, starts_at: day.starts_at, ends_at: day.ends_at }]))
+                : null;
+            const row = weekday === null ? this.cell(barberId, this.targets[0]) : this.cell(barberId, weekday);
+            this.draft = { status: action === 'off' || (weekday !== null && row?.status === 'off') ? 'off' : 'available', starts_at: row?.starts_at || this.day(this.targets[0])?.opens_at || '', ends_at: row?.ends_at || this.day(this.targets[0])?.closes_at || '' };
+            this.useOpeningHours = false;
+            if (action === 'opening') this.useSelectedOpeningHours();
+            this.copyWarning = '';
             this.editorError = '';
+            this.clearFeedback();
+        },
+        positionMenu(trigger) {
+            const bounds = trigger.getBoundingClientRect();
+            const menu = trigger.parentElement.nextElementSibling;
+            const width = Math.min(224, window.innerWidth - 32);
+            Object.assign(menu.style, {
+                position: 'fixed', width: `${width}px`, right: 'auto',
+                left: `${Math.max(16, Math.min(bounds.right - width, window.innerWidth - width - 16))}px`,
+                top: `${Math.max(8, Math.min(bounds.bottom + 8, window.innerHeight - 224))}px`, marginTop: '0',
+            });
+        },
+        toggleDay(weekday, checked) {
+            const selected = new Set(this.targets);
+            if (checked) selected.add(Number(weekday)); else selected.delete(Number(weekday));
+            this.targets = this.days.map(day => day.weekday).filter(day => selected.has(day));
+        },
+        selectAllDays() {
+            const selected = this.targets.length === this.days.length;
+            this.targets = selected ? [] : this.days.map(day => day.weekday);
+        },
+        useSelectedOpeningHours() {
+            const firstDay = this.day(this.targets[0]);
+            this.draftRows = null;
+            this.useOpeningHours = true;
+            this.draft = { status: 'available', starts_at: firstDay?.opens_at ?? '', ends_at: firstDay?.closes_at ?? '' };
+        },
+        copyableDays() {
+            return this.barbers.find(barber => barber.id === Number(this.copyFrom))?.days.filter(row => row.status !== 'pending') ?? [];
+        },
+        copyPendingCount() {
+            return this.barbers.find(barber => barber.id === Number(this.copyFrom))?.days.filter(row => row.status === 'pending').length ?? 0;
+        },
+        selectedRows() {
+            if (!this.editingBarber) return [];
+            return this.targets.map(weekday => {
+                const row = this.cell(this.editingBarber.id, weekday);
+                const opening = this.day(weekday);
+                const copied = this.draftRows?.[weekday];
+                return { ...row, status: copied?.status ?? this.draft.status, starts_at: copied?.starts_at ?? (this.useOpeningHours ? opening.opens_at : this.draft.starts_at), ends_at: copied?.ends_at ?? (this.useOpeningHours ? opening.closes_at : this.draft.ends_at) };
+            });
         },
         applyDraft() {
-            if (!this.targets.length) { this.editorError = 'Selecciona al menos un día.'; return false; }
-            const rows = this.targets.map(weekday => ({ ...this.cell(this.editingBarber.id, weekday), ...this.draft }));
+            const rows = this.selectedRows();
+            if (!rows.length) { this.editorError = 'Selecciona al menos un día.'; return false; }
             if (rows.some(row => !this.valid(row))) { this.editorError = 'El horario debe respetar la apertura de todos los días seleccionados.'; return false; }
-            this.changed();
-            rows.forEach(row => Object.assign(this.cell(row.barber_id, row.weekday), row.status === 'off' ? { status: 'off' } : this.draft));
             this.editorError = '';
             return true;
-        },
-        applyOpening(barberId = null) {
-            this.changed();
-            this.rows.filter(row => barberId === null || row.barber_id === Number(barberId)).forEach(row => {
-                const day = this.day(row.weekday);
-                Object.assign(row, { status: 'available', starts_at: day.opens_at, ends_at: day.closes_at });
-            });
         },
         copyWeek() {
             const source = this.barbers.find(barber => barber.id === Number(this.copyFrom));
-            if (!source || !this.copyTo.length) { this.error = 'Selecciona un barbero de origen y al menos un destino.'; return false; }
-            if (source.days.some(row => row.status === 'pending' || !this.valid(row))) { this.error = 'Completa el horario del barbero de origen antes de copiarlo.'; return false; }
-            this.changed();
-            this.barbers.filter(barber => this.copyTo.map(Number).includes(barber.id) && barber.id !== source.id).forEach(barber => {
-                barber.days.forEach(row => {
-                    const original = source.days.find(day => day.weekday === row.weekday);
-                    Object.assign(row, { status: original.status, starts_at: original.starts_at, ends_at: original.ends_at });
-                });
-            });
+            const destination = this.barbers.find(barber => barber.id === Number(this.copyTo[0]));
+            if (!source || !destination || source.id === destination.id) { this.error = 'Selecciona un barbero de origen y un destino diferente.'; return false; }
+            const configured = source.days.filter(row => row.status !== 'pending');
+            if (!configured.length) { this.error = 'El barbero de origen no tiene días configurados para copiar.'; return false; }
+            this.clearFeedback();
+            this.editingBarber = destination;
+            this.targets = configured.map(row => row.weekday);
+            this.draft = { status: configured[0].status, starts_at: configured[0].starts_at, ends_at: configured[0].ends_at };
+            this.draftRows = Object.fromEntries(configured.map(row => [row.weekday, { status: row.status, starts_at: row.starts_at, ends_at: row.ends_at }]));
+            this.useOpeningHours = false;
+            this.copyWarning = configured.length < source.days.length ? `Se omitieron los días sin configurar de ${source.name}.` : '';
+            this.editorError = '';
+            this.error = '';
+            this.$dispatch?.('form-slide-over-close', { id: 'availability-copy' });
+            this.$nextTick?.(() => this.$dispatch?.('form-slide-over-open', { id: 'availability-editor' }));
             return true;
         },
-        async save(confirm = false) {
-            if (!this.canSave || (confirm && !this.confirmation)) return;
+        async saveSelected(confirm = false) {
+            if (this.saving || this.stale || (confirm && !this.confirmation)) return false;
+            if (!this.applyDraft()) return false;
+            const rows = this.selectedRows();
             this.saving = true;
             this.error = '';
-            this.message = '';
             try {
                 const response = await this.transport(this.endpoint, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': globalThis.document?.querySelector('meta[name="csrf-token"]')?.content ?? '' },
-                    body: JSON.stringify({ rows: this.rows, version: this.version, ...(confirm ? { confirmation: this.confirmation } : {}) }),
+                    body: JSON.stringify({ rows, version: this.version, ...(confirm ? { confirmation: this.confirmation } : {}) }),
                 });
                 const data = await response.json();
                 if (response.status === 409 && data.conflicts) {
                     this.conflicts = data.conflicts;
                     this.confirmation = data.confirmation;
-                    this.$dispatch?.('form-slide-over-open', { id: 'availability-conflicts' });
-                } else if (!response.ok) {
-                    this.error = data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'No se pudo guardar. Intenta nuevamente.');
-                    this.stale = Boolean(data.stale);
-                } else {
-                    this.barbers = data.weekly.barbers;
-                    this.days = data.weekly.days;
-                    this.version = data.weekly.version;
-                    this.baseline = clone(this.barbers);
-                    this.conflicts = [];
-                    this.confirmation = null;
-                    this.message = data.message;
-                    this.$dispatch?.('form-slide-over-close', { id: 'availability-conflicts' });
+                    return false;
                 }
+                if (!response.ok) {
+                    this.error = data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'No se pudo guardar. Intenta nuevamente.');
+                    this.editorError = this.error;
+                    this.stale = Boolean(data.stale);
+                    return false;
+                }
+                this.barbers = data.weekly.barbers;
+                this.days = data.weekly.days;
+                this.version = data.weekly.version;
+                this.conflicts = [];
+                this.confirmation = null;
+                this.message = data.message;
+                this.editorError = '';
+                this.$dispatch?.('form-slide-over-close', { id: 'availability-editor' });
+                return true;
             } catch {
                 this.error = 'No se pudo conectar. Tus cambios siguen aquí; intenta guardar nuevamente.';
+                this.editorError = this.error;
+                return false;
             } finally { this.saving = false; }
+        },
+        async save(confirm = false) {
+            return this.saveSelected(confirm);
         },
     };
 }
