@@ -10,6 +10,8 @@ use App\Models\Membership;
 use App\Models\User;
 use App\Support\TableSort;
 use App\Support\TenantDashboard;
+use App\Support\WeeklyBarberAvailability;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -55,6 +57,7 @@ final class TenantBarberAvailabilityController extends Controller
 
         return view('tenant.barber-availability-index', [
             'barbershop' => $barbershop,
+            'weekly' => app(WeeklyBarberAvailability::class)->matrix($barbershop),
             'barbers' => $barbers,
             'sortState' => $sortState,
             'activeBarbers' => $barbers->where('active', true)->values(),
@@ -63,6 +66,14 @@ final class TenantBarberAvailabilityController extends Controller
             'roleLabel' => TenantDashboard::roleLabel(TenantDashboard::membershipFor($user, $barbershop)),
             'canManageMembers' => true,
         ]);
+    }
+
+    public function week(Request $request, Barbershop $barbershop, WeeklyBarberAvailability $availability): JsonResponse
+    {
+        $this->authorizeManagement($barbershop);
+        $result = $availability->save($barbershop, $request->all());
+
+        return response()->json($result, isset($result['stale']) || isset($result['conflicts']) ? 409 : 200);
     }
 
     public function store(Request $request, Barbershop $barbershop): RedirectResponse
