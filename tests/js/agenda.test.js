@@ -14,10 +14,12 @@ function initializeAgendaWithAppointmentQuery(query, appointments) {
     };
     const agenda = createAgenda({ date: '2026-10-05', view: 'day', filters: {}, appointments }, '/agenda');
     agenda.$el = { addEventListener() {} };
-    agenda.$nextTick = () => {};
+    const pendingTicks = [];
+    agenda.$nextTick = callback => pendingTicks.push(callback);
+    agenda.fitViewport = () => {};
     agenda.showPanel = id => openedPanels.push(id);
 
-    return { agenda, openedPanels, restoreWindow: () => { globalThis.window = originalWindow; } };
+    return { agenda, openedPanels, flushNextTick: () => { while (pendingTicks.length) { pendingTicks.shift()(); } }, restoreWindow: () => { globalThis.window = originalWindow; } };
 }
 
 test('temporal navigation preserves calendar dates across month and year boundaries', () => {
@@ -469,13 +471,16 @@ test('normal agenda initialization does not select or open an appointment', () =
 
 test('a valid appointment query opens only the matching authorized row and never reopens after refresh', async () => {
     const item = { id: 9, starts_at: '2026-10-05T10:00', barber_id: 3 };
-    const { agenda, openedPanels, restoreWindow } = initializeAgendaWithAppointmentQuery('?appointment=9', [item]);
+    const { agenda, openedPanels, flushNextTick, restoreWindow } = initializeAgendaWithAppointmentQuery('?appointment=9', [item]);
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => ({ ok: true, json: async () => ({ ...agenda.data, appointments: [item] }) });
 
     try {
         agenda.init();
 
+        assert.equal(agenda.selectedId, null, 'wait for child drawer listeners before selecting the appointment');
+        assert.deepEqual(openedPanels, [], 'do not dispatch the open event during Alpine initialization');
+        flushNextTick();
         assert.equal(agenda.selectedId, 9);
         assert.equal(agenda.selected, item);
         assert.equal(agenda.rescheduleStart, item.starts_at);

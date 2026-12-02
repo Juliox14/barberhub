@@ -72,7 +72,7 @@ export function createAgenda(initial, endpoint) {
                 const appointmentId = Number(requestedAppointmentId);
                 if (Number.isSafeInteger(appointmentId) && appointmentId > 0) {
                     const appointment = this.data.appointments.find(item => item.id === appointmentId);
-                    if (appointment) { this.open(appointment); }
+                    if (appointment) { this.$nextTick(() => this.open(appointment)); }
                 }
             }
             if (!params.has('view') && window.matchMedia('(max-width: 639px)').matches) {
