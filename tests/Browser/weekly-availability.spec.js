@@ -14,6 +14,12 @@ test('weekly editor supports responsive complete saves and appointment confirmat
     await page.waitForURL(/dashboard/);
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Horarios del equipo' })).toBeVisible();
+    if (testInfo.project.name === 'mobile') {
+        await page.getByRole('button', { name: 'Cerrar aviso de instalación', exact: true }).click();
+        await page.getByRole('button', { name: 'Cerrar aviso de notificaciones', exact: true }).click();
+        await expect(page.getByRole('alert', { name: 'Instalación de Barvel', exact: true })).toBeHidden();
+        await expect(page.getByRole('alert', { name: 'Notificaciones de Barvel', exact: true })).toBeHidden();
+    }
     const save = page.getByRole('button', { name: 'Guardar cambios', exact: true });
     await expect(save).toBeDisabled();
     const region = testInfo.project.name === 'mobile'
