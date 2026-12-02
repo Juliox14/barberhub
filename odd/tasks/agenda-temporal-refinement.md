@@ -208,8 +208,8 @@ Al finalizar, resume los cambios, las decisiones técnicas, las pruebas ejecutad
 
 ## Tasks
 - T1 | S4,S5,S7,S8 | Backend period metrics and regression coverage | route: worker (backend) | done; behavioral RED expected3 got1; GREEN7/7,61assertions; parent rerun passed | commit: cb09bb9 (122 authored code/test diff lines; tracking document included separately)
-- T2 | S1-S8 | Daily refinements, weekly temporal grid, sortable list and role presentation with tests | route: worker (frontend) | done; S2/S3 follow-up verified in real Chromium, independent Node and baseline differential; L10-L15 | prior commit: cb79cdf; correction commit: pending
-- T3 | S1-S8 | Integration regression, independent risk verification and browser/reference validation | route: parent + verifier | partial; current correction verified, global matrix not fully approved: existing shared-header mobile overflow, unavailable light theme and three unrelated baseline JS failures; L15 | commit: evidence pending
+- T2 | S1-S8 | Daily refinements, weekly temporal grid, sortable list and role presentation with tests | route: worker (frontend) | done; S2/S3 follow-up verified in real Chromium, independent Node and baseline differential; L10-L15 | prior commit: cb79cdf; correction commit: f8946bf (333 authored changed lines across source, tests and tracking)
+- T3 | S1-S8 | Integration regression, independent risk verification and browser/reference validation | route: parent + verifier | partial; current correction verified, global matrix not fully approved: existing shared-header mobile overflow, unavailable light theme and three unrelated baseline JS failures; L15 | commit: evidence for f8946bf
 
 ## Log
 ### L1 — Original request
