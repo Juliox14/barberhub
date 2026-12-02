@@ -98,22 +98,23 @@ class TenantDashboardFlowTest extends TestCase
             ->assertSee('Administrador de plataforma');
     }
 
-    public function test_tenant_dashboard_shows_role_specific_copy(): void
+    public function test_tenant_dashboard_uses_a_role_specific_composition(): void
     {
         $barbershop = Barbershop::factory()->create();
 
         foreach ([
-            Membership::ROLE_OWNER => 'Gestiona la operación completa',
-            Membership::ROLE_ADMIN => 'Coordina agenda',
-            Membership::ROLE_BARBER => 'Consulta tus citas',
-        ] as $role => $copy) {
+            Membership::ROLE_OWNER => ['Resumen del negocio', 'Mi jornada'],
+            Membership::ROLE_ADMIN => ['Resumen del negocio', 'Mi jornada'],
+            Membership::ROLE_BARBER => ['Mi jornada', 'Resumen del negocio'],
+        ] as $role => [$heading, $hiddenHeading]) {
             $user = User::factory()->create();
             Membership::factory()->for($user)->for($barbershop)->create(['role' => $role]);
 
             $this->actingAs($user)
                 ->get(route('tenant.dashboard', $barbershop, false))
                 ->assertOk()
-                ->assertSee($copy);
+                ->assertSee($heading)
+                ->assertDontSee($hiddenHeading);
         }
     }
 
@@ -159,7 +160,8 @@ class TenantDashboardFlowTest extends TestCase
 
         $tenantResponse->assertOk()
             ->assertSee(route('tenant.dashboard', $barbershop), false)
-            ->assertSee('Resumen del negocio');
+            ->assertSee('Mi jornada')
+            ->assertDontSee('Resumen del negocio');
 
         $platformAdmin = User::factory()->create(['is_platform_admin' => true]);
 

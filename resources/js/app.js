@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import { createWeeklyAvailability } from './weekly-availability.js';
 import '../css/weekly-availability.css';
 import { createAgenda } from './agenda.js';
+import { createDashboardRefresh } from './dashboard.js';
 import '../css/agenda.css';
 import '../css/tenant-branding.css';
 import '../css/public-booking.css';
@@ -17,6 +18,7 @@ window.Alpine = Alpine;
 
 Alpine.data('weeklyAvailability', createWeeklyAvailability);
 Alpine.data('operationalAgenda', createAgenda);
+Alpine.data('dashboardRefresh', root => createDashboardRefresh({ root, document, window }));
 Alpine.data('platformSidebar', createPlatformSidebar);
 Alpine.data('tenantBrandingEditor', (initial, drafts) => createTenantBrandingEditor({ initial, drafts }));
 Alpine.start();

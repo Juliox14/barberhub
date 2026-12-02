@@ -19,7 +19,7 @@ class TenantDashboardAgendaTest extends TestCase
 
     public function test_owner_sees_only_todays_scheduled_appointments_for_their_barbershop_in_time_order(): void
     {
-        $this->travelTo(Carbon::parse('2026-10-06 01:00:00', 'UTC'));
+        $this->travelTo(Carbon::parse('2026-10-05 11:00:00', 'UTC'));
         $barbershop = Barbershop::factory()->create(['timezone' => 'America/Argentina/Buenos_Aires']);
         $owner = User::factory()->create();
         Membership::factory()->for($owner)->for($barbershop)->create(['role' => Membership::ROLE_OWNER]);
@@ -60,8 +60,8 @@ class TenantDashboardAgendaTest extends TestCase
             ->assertDontSee('Servicio ajeno')
             ->assertDontSee('Ejemplo')
             ->assertDontSee('La agenda se conectará')
-            ->assertSee('Miembros activos')
-            ->assertSee('Equipo de barbería');
+            ->assertSee('Resumen del negocio')
+            ->assertSee('Equipo de hoy');
     }
 
     public function test_dashboard_shows_an_empty_agenda_instead_of_examples_when_there_are_no_appointments(): void
@@ -72,7 +72,7 @@ class TenantDashboardAgendaTest extends TestCase
 
         $this->actingAs($owner)->get(route('tenant.dashboard', $barbershop, false))
             ->assertOk()
-            ->assertSee('No hay citas programadas para hoy')
+            ->assertSee('No quedan citas por atender hoy')
             ->assertDontSee('Primer servicio')
             ->assertDontSee('Servicio programado')
             ->assertDontSee('Ejemplo');
