@@ -2,13 +2,16 @@
 
 use App\Models\Appointment;
 use App\Models\Barber;
+use App\Models\BarberAvailability;
 use App\Models\Barbershop;
 use App\Models\Customer;
 use App\Models\Membership;
 use App\Models\Service;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Queue;
 
 require __DIR__.'/../../vendor/autoload.php';
 
@@ -21,7 +24,19 @@ $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 if (in_array('--seed', $argv ?? [], true)) {
+    $scenario = getenv('BARVEL_DASHBOARD_SCENARIO') ?: 'next';
+    if (! in_array($scenario, ['next', 'current', 'finished', 'off', 'zero', 'multiple', 'stale'], true)) {
+        throw new InvalidArgumentException('Unknown dashboard browser scenario.');
+    }
+    $clock = CarbonImmutable::now('UTC')->next('Monday')->setTime($scenario === 'finished' ? 18 : 10, $scenario === 'finished' ? 30 : 0);
+    $date = $clock->toDateString();
+    file_put_contents($state.'/dashboard-clock', $clock->toIso8601String());
+    CarbonImmutable::setTestNow($clock);
+    Queue::fake();
+
     $barbershop = Barbershop::query()->where('slug', 'weekly-browser-test')->firstOrFail();
+    $barbershop->update(['timezone' => 'UTC']);
+    Appointment::query()->where('barbershop_id', $barbershop->id)->delete();
     $service = Service::query()->firstOrCreate(
         ['barbershop_id' => $barbershop->id, 'name' => 'Dashboard test service'],
         ['description' => null, 'price' => '45.00', 'duration_minutes' => 30, 'active' => true],
@@ -47,25 +62,57 @@ if (in_array('--seed', $argv ?? [], true)) {
     );
     $barber->services()->syncWithoutDetaching([$service->id]);
 
-    foreach ([[$ownerBarber, 'Owner next customer'], [$barber, 'Personal next customer']] as [$assignedBarber, $customerName]) {
-        $customer = Customer::query()->firstOrCreate(
-            ['barbershop_id' => $barbershop->id, 'name' => $customerName],
-        );
-        Appointment::query()->firstOrCreate(
-            [
-                'barbershop_id' => $barbershop->id,
-                'barber_id' => $assignedBarber->id,
-                'starts_at' => now($barbershop->timezone)->addHours(2)->startOfHour()->format('Y-m-d H:i:s'),
-            ],
-            [
-                'service_id' => $service->id,
-                'customer_id' => $customer->id,
-                'ends_at' => now($barbershop->timezone)->addHours(2)->startOfHour()->addMinutes(30)->format('Y-m-d H:i:s'),
-                'status' => Appointment::STATUS_SCHEDULED,
-                'price' => '45.00',
-            ],
-        );
+    foreach ([$ownerBarber, $barber] as $scheduledBarber) {
+        foreach ([1, 2] as $weekday) {
+            BarberAvailability::factory()->for($scheduledBarber)->create([
+                'weekday' => $weekday, 'starts_at' => '09:00', 'ends_at' => '18:00',
+                'active' => $scenario !== 'off' || $weekday !== 1,
+            ]);
+        }
+    }
+    $outsideBarber = $barbershop->barbers()->where('display_name', 'Second test barber')->firstOrFail();
+    BarberAvailability::factory()->for($outsideBarber)->create([
+        'weekday' => 1, 'starts_at' => '09:00', 'ends_at' => '10:00', 'active' => true,
+    ]);
+
+    $rows = match ($scenario) {
+        'zero', 'off', 'finished' => [],
+        'stale' => [[$barber, 'Personal elapsed customer', '08:00', '08:30', Appointment::STATUS_SCHEDULED]],
+        'current' => [
+            [$ownerBarber, 'Owner current customer', '09:45', '10:15', Appointment::STATUS_SCHEDULED],
+            [$barber, 'Personal current customer', '09:45', '10:15', Appointment::STATUS_SCHEDULED],
+        ],
+        'multiple' => [
+            [$barber, 'Personal elapsed customer', '08:00', '08:30', Appointment::STATUS_SCHEDULED],
+            [$barber, 'Personal completed customer', '08:30', '09:00', Appointment::STATUS_COMPLETED],
+            [$barber, 'Personal current customer', '09:45', '10:15', Appointment::STATUS_SCHEDULED],
+            [$barber, 'Personal next customer', '11:00', '11:30', Appointment::STATUS_SCHEDULED],
+            [$barber, 'Personal cancelled customer', '12:00', '12:30', Appointment::STATUS_CANCELLED],
+            [$barber, 'Personal absent customer', '13:00', '13:30', Appointment::STATUS_NO_SHOW],
+        ],
+        default => [
+            [$ownerBarber, 'Owner next customer', '12:00', '12:30', Appointment::STATUS_SCHEDULED],
+            [$barber, 'Personal next customer', '12:00', '12:30', Appointment::STATUS_SCHEDULED],
+        ],
+    };
+    foreach ($rows as [$assignedBarber, $customerName, $start, $end, $status]) {
+        $customer = Customer::factory()->for($barbershop)->create(['name' => $customerName]);
+        Appointment::factory()->for($barbershop)->for($assignedBarber)->for($service)->for($customer)->create([
+            'starts_at' => $date.' '.$start.':00',
+            'ends_at' => $date.' '.$end.':00',
+            'status' => $status, 'price' => '45.00',
+        ]);
+    }
+    if ($scenario === 'multiple') {
+        $barber->googleCalendarConnection()->create([
+            'access_token' => 'browser-fixture-access-token',
+            'refresh_token' => 'browser-fixture-refresh-token',
+            'token_expires_at' => now()->addHour(),
+            'connected_at' => now(),
+            'google_calendar_id' => 'primary',
+            'sync_status' => 'connected',
+        ]);
     }
 
-    echo 'Isolated role-dashboard browser fixtures ready.'.PHP_EOL;
+    echo json_encode(['scenario' => $scenario, 'now' => $clock->toIso8601String(), 'date' => $date, 'next_working_date' => $clock->addDay()->toDateString()], JSON_THROW_ON_ERROR).PHP_EOL;
 }
