@@ -135,7 +135,7 @@
                 @if ($showGoogleCalendarConnectionButton)
                     <nav class="mt-auto mb-4" aria-label="Integraciones de barbería">
                         <button type="button" x-on:click="$dispatch('open-modal', 'google-calendar-connection')" aria-haspopup="dialog" aria-controls="google-calendar-connection-dialog" class="flex min-h-14 w-full items-center justify-center gap-2 rounded-lg border border-barvelio-border bg-barvelio-surface px-3 py-2 text-center text-xs font-semibold leading-4 text-barvelio-ivory transition-colors duration-150 hover:border-barvelio-subtle hover:bg-barvelio-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold active:scale-[0.99] motion-reduce:transition-none" :class="sidebarCollapsed ? 'lg:justify-center lg:px-2' : ''" title="{{ $googleCalendarButtonLabel }}">
-                            <img src="{{ asset('images/icons/google-calendar.png') }}" alt="" width="20" height="20" class="h-5 w-5 shrink-0" aria-hidden="true">
+                            <img src="{{ asset('images/icons/google-calendar.png') }}" alt="" class="h-12 w-12 shrink-0" aria-hidden="true">
                             <span :class="sidebarCollapsed ? 'lg:sr-only' : ''">{{ $googleCalendarButtonLabel }}</span>
                         </button>
                     </nav>
