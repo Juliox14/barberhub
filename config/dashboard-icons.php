@@ -4,6 +4,10 @@ return [
     'pack' => 'ios7',
     'icons' => [
         'calendar' => 'images/icons/dashboard-calendar.png',
+        'home' => 'images/icons/dashboard/home.png',
+        'status' => 'images/icons/dashboard-status.png',
+        'menu' => 'images/icons/dashboard/menu.png',
+        'close' => 'images/icons/dashboard/close.png',
         'completed' => 'images/icons/dashboard/completed.png',
         'pending' => 'images/icons/dashboard-clock.png',
         'stale' => 'images/icons/dashboard-clock.png',

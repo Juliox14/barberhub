@@ -35,7 +35,7 @@ class DashboardIconTest extends TestCase
         $icons = config('dashboard-icons.icons');
         $this->assertIsArray($icons);
 
-        foreach (['calendar', 'completed', 'pending', 'stale', 'occupancy', 'hours', 'team', 'clients', 'services', 'income', 'availability', 'alert', 'profile', 'refresh', 'add', 'next', 'finished', 'day-off', 'empty', 'arrow-right'] as $name) {
+        foreach (['calendar', 'completed', 'pending', 'stale', 'occupancy', 'hours', 'team', 'clients', 'services', 'income', 'availability', 'alert', 'profile', 'refresh', 'add', 'next', 'finished', 'day-off', 'empty', 'arrow-right', 'home', 'menu', 'close', 'status'] as $name) {
             $this->assertArrayHasKey($name, $icons);
             $this->assertStringStartsWith('images/icons/', $icons[$name]);
             $this->assertStringNotContainsString('..', $icons[$name]);
