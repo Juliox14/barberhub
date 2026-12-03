@@ -93,7 +93,109 @@
         "file": "public/images/icons/google-calendar.png",
         "source": "https://icons8.com/icon/UJGaYqXaHWdp/google-calendar",
         "license": "free-png-with-attribution"
+      },
+      "dashboard-completed": {
+        "id": "11695",
+        "commonName": "checked",
+        "file": "public/images/icons/dashboard/completed.png",
+        "source": "https://icons8.com/icon/11695/checked",
+        "download": "https://img.icons8.com/?id=11695&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "dashboard-occupancy": {
+        "id": "2895",
+        "commonName": "pie-chart",
+        "file": "public/images/icons/dashboard/occupancy.png",
+        "source": "https://icons8.com/icon/2895/pie-chart",
+        "download": "https://img.icons8.com/?id=2895&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "dashboard-alert": {
+        "id": "360",
+        "commonName": "error",
+        "file": "public/images/icons/dashboard/alert.png",
+        "source": "https://icons8.com/icon/360/error",
+        "download": "https://img.icons8.com/?id=360&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "dashboard-profile": {
+        "id": "23264",
+        "commonName": "user",
+        "file": "public/images/icons/dashboard/profile.png",
+        "source": "https://icons8.com/icon/23264/user",
+        "download": "https://img.icons8.com/?id=23264&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "dashboard-refresh": {
+        "id": "11675",
+        "commonName": "refresh",
+        "file": "public/images/icons/dashboard/refresh.png",
+        "source": "https://icons8.com/icon/11675/refresh",
+        "download": "https://img.icons8.com/?id=11675&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "dashboard-add": {
+        "id": "1501",
+        "commonName": "plus",
+        "file": "public/images/icons/dashboard/add.png",
+        "source": "https://icons8.com/icon/1501/plus",
+        "download": "https://img.icons8.com/?id=1501&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "dashboard-arrow-right": {
+        "id": "61",
+        "commonName": "forward",
+        "file": "public/images/icons/dashboard/arrow-right.png",
+        "source": "https://icons8.com/icon/61/forward",
+        "download": "https://img.icons8.com/?id=61&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "dashboard-income": {
+        "id": "2806",
+        "commonName": "money",
+        "file": "public/images/icons/dashboard/income.png",
+        "source": "https://icons8.com/icon/2806/money",
+        "download": "https://img.icons8.com/?id=2806&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "home": {
+        "id": "73",
+        "commonName": "home",
+        "file": "public/images/icons/dashboard/home.png",
+        "source": "https://icons8.com/icon/73/home",
+        "download": "https://img.icons8.com/?id=73&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "menu": {
+        "id": "3096",
+        "commonName": "menu",
+        "file": "public/images/icons/dashboard/menu.png",
+        "source": "https://icons8.com/icon/3096/menu",
+        "download": "https://img.icons8.com/?id=3096&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
+      "close": {
+        "id": "46",
+        "commonName": "delete-sign",
+        "file": "public/images/icons/dashboard/close.png",
+        "source": "https://icons8.com/icon/46/delete-sign",
+        "download": "https://img.icons8.com/?id=46&format=png&size=96",
+        "size": 96,
+        "license": "free-png-with-attribution"
       }
-    }
+    },
+    "rendering": "local-alpha-mask-currentColor",
+    "attribution": "https://icons8.com",
+    "formatNote": "SVG access refused by MCP plan; free PNG format explicitly offered by the provider. Existing official Google Calendar image is unchanged."
   }
 }

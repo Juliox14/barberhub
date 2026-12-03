@@ -1,0 +1,4 @@
+<button type="button" x-on:click="refresh()" x-bind:disabled="loading" x-bind:aria-busy="loading" aria-label="Actualizar" title="Actualizar" x-bind:aria-label="loading ? 'Actualizando…' : 'Actualizar'" x-bind:title="loading ? 'Actualizando…' : 'Actualizar'" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-barvelio-border text-barvelio-muted transition hover:border-barvelio-gold/50 hover:text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold disabled:cursor-wait disabled:opacity-60">
+    <span x-show="! loading" x-cloak><x-ui.icon name="refresh" class="h-5 w-5" /></span>
+    <span x-show="loading" x-cloak class="motion-safe:animate-spin" aria-hidden="true"><x-ui.icon name="refresh" class="h-5 w-5" /></span>
+</button>

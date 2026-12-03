@@ -278,7 +278,9 @@ class TenantCustomersTest extends TestCase
         $customerLinks = $managerXPath->query('//a[@href="'.$href.'"]');
 
         $this->assertSame(1, $customerLinks->length);
-        $this->assertSame(1, $managerXPath->query('.//svg', $customerLinks->item(0))->length);
+        $customerIcons = $managerXPath->query('.//*[@data-icon="clients" and @aria-hidden="true"]', $customerLinks->item(0));
+        $this->assertSame(1, $customerIcons->length);
+        $this->assertStringContainsString("mask-image: url('".asset(config('dashboard-icons.icons.clients'))."')", $customerIcons->item(0)->getAttribute('style'));
 
         $this->actingAs($barber)
             ->get(route('tenant.dashboard', $barbershop, false))

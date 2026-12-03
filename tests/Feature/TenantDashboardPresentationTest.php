@@ -10,12 +10,32 @@ use App\Models\Membership;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class TenantDashboardPresentationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_business_dashboard_describes_an_empty_agenda_before_the_workday_starts(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-05 08:00:00', 'America/Mexico_City'));
+        $barbershop = Barbershop::factory()->create(['timezone' => 'America/Mexico_City']);
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($barbershop)->create(['role' => Membership::ROLE_OWNER]);
+        BusinessHour::factory()->for($barbershop)->create([
+            'weekday' => BusinessHour::WEEKDAY_MONDAY,
+            'opens_at' => '09:00',
+            'closes_at' => '18:00',
+            'closed' => false,
+        ]);
+
+        $this->actingAs($owner)->get(route('tenant.dashboard', $barbershop, false))
+            ->assertOk()
+            ->assertSee('La jornada aún no comienza')
+            ->assertDontSee('No quedan citas para hoy');
+    }
 
     public function test_invalid_service_update_reopens_its_editor_with_old_values_and_keeps_create_form_separate(): void
     {
@@ -130,7 +150,7 @@ class TenantDashboardPresentationTest extends TestCase
             ->get(route('tenant.dashboard', $barbershop, false))
             ->assertOk()
             ->assertSee('Resumen del negocio')
-            ->assertSee('max-w-7xl', false)
+            ->assertSee('max-w-[1600px]', false)
             ->assertSee(route('tenant.services.index', $barbershop), false);
 
         $admin = User::factory()->create();

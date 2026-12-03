@@ -67,6 +67,14 @@ export function createAgenda(initial, endpoint) {
             const params = new URL(window.location.href).searchParams;
             this.sort = params.get('sort') || 'time';
             this.direction = params.get('direction') || 'asc';
+            const requestedAppointmentId = params.get('appointment');
+            if (requestedAppointmentId !== null && /^\d+$/.test(requestedAppointmentId)) {
+                const appointmentId = Number(requestedAppointmentId);
+                if (Number.isSafeInteger(appointmentId) && appointmentId > 0) {
+                    const appointment = this.data.appointments.find(item => item.id === appointmentId);
+                    if (appointment) { this.$nextTick(() => this.open(appointment)); }
+                }
+            }
             if (!params.has('view') && window.matchMedia('(max-width: 639px)').matches) {
                 this.view = 'list';
                 this.data.view = 'list';

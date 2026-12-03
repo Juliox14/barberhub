@@ -8,6 +8,7 @@ use App\Models\BusinessHour;
 use App\Models\Membership;
 use App\Models\Service;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Request;
@@ -30,6 +31,15 @@ if (PHP_SAPI === 'cli-server') {
 
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+$dashboardClock = $state.'/dashboard-clock';
+if (in_array('--seed', $argv ?? [], true) && is_file($dashboardClock)) {
+    unlink($dashboardClock);
+}
+if (is_file($dashboardClock)) {
+    $testNow = trim(file_get_contents($dashboardClock));
+    Carbon\Carbon::setTestNow($testNow);
+    CarbonImmutable::setTestNow($testNow);
+}
 $app->make(Vite::class)->useHotFile($state.'/hot');
 config(['view.compiled' => $state.'/views']);
 

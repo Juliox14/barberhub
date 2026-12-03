@@ -80,8 +80,13 @@
         flex: none;
     }
 
+    .bh-brand__isotype {
+        display: none;
+    }
+
     @media (min-width: 1024px) {
         .bh-sidebar--collapsed .bh-brand span,
+        .bh-sidebar--collapsed nav > p,
         .bh-sidebar--collapsed nav > div,
         .bh-sidebar--collapsed nav > span,
         .bh-sidebar--collapsed > .bh-surface p {
@@ -108,6 +113,28 @@
             flex: none;
             margin-inline: auto;
             gap: 0;
+        }
+
+        .bh-sidebar--collapsed .bh-brand__wordmark {
+            display: none;
+        }
+
+        .bh-sidebar--collapsed .bh-brand__isotype {
+            display: block;
+        }
+
+        .bh-sidebar--collapsed [data-report-navigation] > summary {
+            justify-content: center;
+            gap: 0;
+        }
+
+        .bh-sidebar--collapsed [data-report-navigation] > summary > span {
+            gap: 0;
+            font-size: 0;
+        }
+
+        .bh-sidebar--collapsed [data-report-navigation] > summary > [data-icon] {
+            display: none;
         }
 
         .bh-sidebar--collapsed .bh-sidebar__collapse-button {
@@ -264,6 +291,71 @@
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
+    }
+}
+
+/* Composición y microinteracciones de los dashboards */
+.dashboard-root a,
+.dashboard-root button {
+    transition-duration: 180ms;
+    transition-property: background-color, border-color, box-shadow, color, transform;
+    transition-timing-function: ease-out;
+}
+
+.dashboard-root a:active,
+.dashboard-root button:not(:disabled):active {
+    transform: scale(0.98);
+}
+
+.dashboard-personal__header {
+    grid-area: header;
+}
+
+.dashboard-personal__hero {
+    grid-area: hero;
+}
+
+.dashboard-personal__agenda {
+    grid-area: agenda;
+}
+
+.dashboard-personal__metrics {
+    grid-area: metrics;
+}
+
+.dashboard-personal__links {
+    grid-area: links;
+}
+
+.dashboard-personal {
+    grid-template-areas: "header" "hero" "agenda" "metrics";
+}
+
+.dashboard-personal--with-links {
+    grid-template-areas: "header" "hero" "agenda" "metrics" "links";
+}
+
+@media (min-width: 1024px) {
+    .dashboard-personal {
+        grid-template-areas: "header" "hero" "metrics" "agenda";
+    }
+
+    .dashboard-personal--with-links {
+        grid-template-areas: "header" "hero" "metrics" "agenda" "links";
+    }
+}
+
+@media (min-width: 1280px) {
+    .dashboard-personal--with-links {
+        grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 0.9fr);
+        grid-template-areas: "header header" "hero hero" "metrics metrics" "agenda links";
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-root a:active,
+    .dashboard-root button:not(:disabled):active {
+        transform: none;
     }
 }
 
