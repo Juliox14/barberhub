@@ -95,6 +95,102 @@ class RoleDashboardTest extends TestCase
             ->assertViewMissing('inactiveMemberCount');
     }
 
+    public function test_business_dashboard_classifies_elapsed_scheduled_appointments_without_mutating_them(): void
+    {
+        $this->travelTo('2026-10-05 11:00:00 America/Mexico_City');
+        $shop = Barbershop::factory()->create(['timezone' => 'America/Mexico_City']);
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($shop)->create(['role' => Membership::ROLE_OWNER]);
+        $barber = Barber::factory()->for($shop)->create(['active' => true]);
+        $service = Service::factory()->for($shop)->create(['duration_minutes' => 30]);
+        $staleAppointment = Appointment::factory()->for($shop)->for($barber)->for($service)->create([
+            'starts_at' => '2026-10-05 10:30:00',
+            'ends_at' => '2026-10-05 11:00:00',
+        ]);
+
+        $this->actingAs($owner)->get(route('tenant.dashboard', $shop, false))
+            ->assertOk()
+            ->assertViewHas('dashboard', function (array $dashboard) use ($staleAppointment): bool {
+                $attention = $dashboard['attention'][0] ?? [];
+
+                return $dashboard['metrics']['total'] === 1
+                    && $dashboard['metrics']['completed'] === 0
+                    && $dashboard['metrics']['remaining'] === 0
+                    && $dashboard['metrics']['progress_total'] === 0
+                    && $dashboard['classification'] === [
+                        'upcoming' => 0,
+                        'current' => 0,
+                        'stale' => 1,
+                        'completed' => 0,
+                        'cancelled' => 0,
+                        'no_show' => 0,
+                    ]
+                    && $attention['kind'] === 'stale'
+                    && $attention['count'] === 1
+                    && str_contains($attention['url'], 'appointment='.$staleAppointment->id)
+                    && str_contains($dashboard['tomorrow_url'], 'date=2026-10-06')
+                    && $staleAppointment->fresh()->status === Appointment::STATUS_SCHEDULED
+                    && ! str_contains($attention['url'], '/complete');
+            });
+    }
+
+    public function test_dashboard_classifies_appointment_time_boundaries_and_statuses_exactly_once(): void
+    {
+        $this->travelTo('2026-10-05 10:00:00 America/Mexico_City');
+        $shop = Barbershop::factory()->create(['timezone' => 'America/Mexico_City']);
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($shop)->create(['role' => Membership::ROLE_OWNER]);
+        $barber = Barber::factory()->for($shop)->create(['active' => true]);
+        $service = Service::factory()->for($shop)->create(['duration_minutes' => 30]);
+
+        foreach ([
+            [Appointment::STATUS_SCHEDULED, '10:00:00', '10:30:00'],
+            [Appointment::STATUS_SCHEDULED, '09:30:00', '10:00:00'],
+            [Appointment::STATUS_SCHEDULED, '10:30:00', '11:00:00'],
+            [Appointment::STATUS_COMPLETED, '09:00:00', '09:30:00'],
+            [Appointment::STATUS_CANCELLED, '11:00:00', '11:30:00'],
+            [Appointment::STATUS_NO_SHOW, '11:30:00', '12:00:00'],
+        ] as [$status, $startsAt, $endsAt]) {
+            Appointment::factory()->for($shop)->for($barber)->for($service)->create([
+                'starts_at' => '2026-10-05 '.$startsAt,
+                'ends_at' => '2026-10-05 '.$endsAt,
+                'status' => $status,
+            ]);
+        }
+
+        $this->actingAs($owner)->get(route('tenant.dashboard', $shop, false))
+            ->assertOk()
+            ->assertViewHas('dashboard', fn (array $dashboard): bool => $dashboard['classification'] === [
+                'upcoming' => 1,
+                'current' => 1,
+                'stale' => 1,
+                'completed' => 1,
+                'cancelled' => 1,
+                'no_show' => 1,
+            ] && array_sum($dashboard['classification']) === $dashboard['metrics']['total']);
+    }
+
+    public function test_personal_dashboard_navigation_uses_the_barbers_own_next_workday(): void
+    {
+        [$shop, $user, $barber] = $this->personalDashboardContext('10:00');
+        $barber->availabilities()->update(['active' => false]);
+        BusinessHour::factory()->for($shop)->create([
+            'weekday' => BusinessHour::WEEKDAY_TUESDAY, 'opens_at' => '09:00', 'closes_at' => '17:00', 'closed' => false,
+        ]);
+        BarberAvailability::factory()->for($barber)->create([
+            'weekday' => BusinessHour::WEEKDAY_TUESDAY, 'starts_at' => '09:00', 'ends_at' => '17:00', 'active' => true,
+        ]);
+
+        $this->actingAs($user)->get(route('tenant.dashboard', $shop, false))
+            ->assertOk()
+            ->assertViewHas('dashboard', fn (array $dashboard): bool => $dashboard['schedule']['next_working_date'] === '2026-10-06'
+                && str_contains($dashboard['schedule']['next_working_url'], 'date=2026-10-06')
+                && $dashboard['tomorrow_url'] === route('tenant.appointments.index', [
+                    'barbershop' => $shop,
+                    'date' => '2026-10-06',
+                ]));
+    }
+
     public function test_manager_can_switch_between_business_and_own_personal_dashboard_without_changing_role(): void
     {
         $this->travelTo('2026-10-05 08:00:00 America/Mexico_City');

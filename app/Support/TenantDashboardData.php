@@ -45,12 +45,13 @@ final class TenantDashboardData
             $mode === 'personal' && $canManageMembers ? $personalBarber?->id : null,
         ))->all();
         $next = $this->nextAppointment($dashboardAppointments, $now);
-        $schedule = $this->schedule($personalBarber, $workingSchedules, $businessHours, $appointments, $today, $mode, $now, $timezone);
+        $schedule = $this->schedule($barbershop, $personalBarber, $workingSchedules, $businessHours, $appointments, $today, $mode, $now, $timezone);
         $emptyHero = $next === null ? $this->emptyHero($personalBarber, $schedule, $appointments, $mode, $now) : null;
         $links = $this->links($barbershop, $mode, $canManageMembers, $personalBarber, $today);
         $attention = $mode === 'business'
-            ? $this->attention($barbershop, $barbers, $appointments, $workingSchedules, $today)
+            ? $this->attention($barbershop, $barbers, $appointments, $workingSchedules, $today, $now)
             : [];
+        $tomorrow = CarbonImmutable::parse($today, $timezone)->addDay()->toDateString();
 
         return [
             'mode' => $mode,
@@ -64,6 +65,10 @@ final class TenantDashboardData
                     && ! $this->containment->isSuspended($barbershop, 'appointments'),
             ],
             'metrics' => $metrics,
+            'classification' => $this->classifyAppointments($appointments, $now, $timezone),
+            'tomorrow_url' => $this->containment->isSuspended($barbershop, 'appointments')
+                ? null
+                : $this->agendaUrl($barbershop, $tomorrow, $mode === 'personal' && $canManageMembers ? $personalBarber?->id : null),
             'schedule' => $schedule,
             'appointments' => $appointmentRows,
             'next' => $next === null ? null : $this->appointmentRow(
@@ -173,6 +178,7 @@ final class TenantDashboardData
             'remaining' => $scheduled,
             'occupancy' => $occupancy,
             'available_minutes' => $availableMinutes,
+            'progress_total' => $scheduled + $completed,
         ];
         if ($mode === 'business') {
             $result['working_barbers'] = count(array_filter($schedules, fn (array $schedule): bool => $schedule['start'] !== null));
@@ -185,10 +191,10 @@ final class TenantDashboardData
      * @param  Collection<int, Appointment>  $appointments
      * @return array<string, mixed>
      */
-    private function schedule(?Barber $personalBarber, array $schedules, Collection $businessHours, Collection $appointments, string $today, string $mode, CarbonImmutable $now, string $timezone): array
+    private function schedule(Barbershop $barbershop, ?Barber $personalBarber, array $schedules, Collection $businessHours, Collection $appointments, string $today, string $mode, CarbonImmutable $now, string $timezone): array
     {
         if ($mode === 'personal' && $personalBarber === null) {
-            return ['label' => 'Horario sin configurar', 'state' => 'unconfigured', 'state_label' => 'Horario sin configurar', 'next_working_day' => null, 'next_gap' => null];
+            return ['label' => 'Horario sin configurar', 'state' => 'unconfigured', 'state_label' => 'Horario sin configurar', 'next_working_day' => null, 'next_working_date' => null, 'next_working_url' => null, 'next_gap' => null];
         }
         $selected = $mode === 'personal' ? ($schedules[$personalBarber?->id] ?? null) : null;
         $businessHour = $businessHours->get($now->dayOfWeek);
@@ -236,11 +242,19 @@ final class TenantDashboardData
             };
         }
 
+        $nextWorkingDate = $mode === 'personal'
+            ? $this->nextWorkingDate($personalBarber, $businessHours, $today, $timezone)
+            : null;
+
         return [
             'label' => $label,
             'state' => $state,
             'state_label' => $stateLabel,
-            'next_working_day' => $mode === 'personal' ? $this->nextWorkingDay($personalBarber, $businessHours, $today, $timezone) : null,
+            'next_working_day' => $nextWorkingDate?->locale('es')->isoFormat('dddd D [de] MMMM'),
+            'next_working_date' => $nextWorkingDate?->toDateString(),
+            'next_working_url' => $nextWorkingDate !== null && ! $this->containment->isSuspended($barbershop, 'appointments')
+                ? $this->agendaUrl($barbershop, $nextWorkingDate->toDateString(), $personalBarber?->id)
+                : null,
             'next_gap' => $mode === 'personal' && $selected !== null
                 ? $this->nextGap($selected, $appointments, $now)
                 : null,
@@ -302,24 +316,31 @@ final class TenantDashboardData
     /** @param Collection<int, Barber> $barbers
      * @param  Collection<int, Appointment>  $appointments
      * @param  array<int, array{barber: Barber, start: ?int, end: ?int, configured: bool}>  $schedules
-     * @return array<int, array{label: string, url: string}>
+     * @return array<int, array{label: string, url: string, kind: string, count: int}>
      */
-    private function attention(Barbershop $barbershop, Collection $barbers, Collection $appointments, array $schedules, string $date): array
+    private function attention(Barbershop $barbershop, Collection $barbers, Collection $appointments, array $schedules, string $date, CarbonImmutable $now): array
     {
         $items = [];
         if (! $this->containment->isSuspended($barbershop, 'appointments')) {
-            $stale = $appointments->first(fn (Appointment $appointment): bool => $appointment->status === Appointment::STATUS_SCHEDULED
-                && CarbonImmutable::parse($appointment->getRawOriginal('ends_at'), $barbershop->timezone)->lessThan(CarbonImmutable::now($barbershop->timezone)));
+            $staleAppointments = $appointments->filter(fn (Appointment $appointment): bool => $appointment->status === Appointment::STATUS_SCHEDULED
+                && CarbonImmutable::parse($appointment->getRawOriginal('ends_at'), $barbershop->timezone)->lessThanOrEqualTo($now));
+            $stale = $staleAppointments->first();
             if ($stale !== null) {
-                $items[] = ['label' => 'Hay una cita programada que ya terminó sin actualizarse.', 'url' => $this->agendaUrl($barbershop, $date)];
+                $items[] = [
+                    'label' => 'Hay una cita programada que ya terminó sin actualizarse.',
+                    'url' => route('tenant.appointments.index', ['barbershop' => $barbershop, 'date' => $date, 'appointment' => $stale->id]),
+                    'kind' => 'stale',
+                    'count' => $staleAppointments->count(),
+                ];
             }
-            if ($appointments->contains(fn (Appointment $appointment): bool => $appointment->status === Appointment::STATUS_CANCELLED)) {
-                $items[] = ['label' => 'Hay citas canceladas hoy.', 'url' => $this->agendaUrl($barbershop, $date)];
+            $cancelledCount = $appointments->where('status', Appointment::STATUS_CANCELLED)->count();
+            if ($cancelledCount > 0) {
+                $items[] = ['label' => 'Hay citas canceladas hoy.', 'url' => $this->agendaUrl($barbershop, $date), 'kind' => 'cancelled', 'count' => $cancelledCount];
             }
         }
         $missingSchedule = collect($schedules)->contains(fn (array $schedule): bool => ! $schedule['configured']);
         if ($barbers->isNotEmpty() && $missingSchedule && ! $this->containment->isSuspended($barbershop, 'barber-availability')) {
-            $items[] = ['label' => 'Hay barberos sin horario configurado.', 'url' => route('tenant.barber-availability.index', $barbershop)];
+            $items[] = ['label' => 'Hay barberos sin horario configurado.', 'url' => route('tenant.barber-availability.index', $barbershop), 'kind' => 'availability', 'count' => count(array_filter($schedules, fn (array $schedule): bool => ! $schedule['configured']))];
         }
 
         return $items;
@@ -355,7 +376,7 @@ final class TenantDashboardData
         return $links;
     }
 
-    private function nextWorkingDay(?Barber $barber, Collection $businessHours, string $today, string $timezone): ?string
+    private function nextWorkingDate(?Barber $barber, Collection $businessHours, string $today, string $timezone): ?CarbonImmutable
     {
         if ($barber === null) {
             return null;
@@ -368,7 +389,7 @@ final class TenantDashboardData
                 && $businessHour->closes_at !== null && $availability !== null && $availability->active
                 && max($this->minutes($businessHour->opens_at), $this->minutes($availability->starts_at))
                     < min($this->minutes($businessHour->closes_at), $this->minutes($availability->ends_at))) {
-                return $date->locale('es')->isoFormat('dddd D [de] MMMM');
+                return $date;
             }
         }
 
@@ -415,6 +436,51 @@ final class TenantDashboardData
         return $cursor < $endOfAvailability
             ? $this->time($cursor).'–'.$this->time($endOfAvailability)
             : null;
+    }
+
+    /** @param Collection<int, Appointment> $appointments
+     * @return array{upcoming: int, current: int, stale: int, completed: int, cancelled: int, no_show: int}
+     */
+    private function classifyAppointments(Collection $appointments, CarbonImmutable $now, string $timezone): array
+    {
+        $classification = [
+            'upcoming' => 0,
+            'current' => 0,
+            'stale' => 0,
+            'completed' => 0,
+            'cancelled' => 0,
+            'no_show' => 0,
+        ];
+
+        foreach ($appointments as $appointment) {
+            if ($appointment->status === Appointment::STATUS_COMPLETED) {
+                $classification['completed']++;
+
+                continue;
+            }
+            if ($appointment->status === Appointment::STATUS_CANCELLED) {
+                $classification['cancelled']++;
+
+                continue;
+            }
+            if ($appointment->status === Appointment::STATUS_NO_SHOW) {
+                $classification['no_show']++;
+
+                continue;
+            }
+
+            $startsAt = CarbonImmutable::parse($appointment->getRawOriginal('starts_at'), $timezone);
+            $endsAt = CarbonImmutable::parse($appointment->getRawOriginal('ends_at'), $timezone);
+            if ($startsAt->greaterThan($now)) {
+                $classification['upcoming']++;
+            } elseif ($endsAt->greaterThan($now)) {
+                $classification['current']++;
+            } else {
+                $classification['stale']++;
+            }
+        }
+
+        return $classification;
     }
 
     /** @param Collection<int, Appointment> $appointments */
