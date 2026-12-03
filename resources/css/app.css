@@ -80,8 +80,13 @@
         flex: none;
     }
 
+    .bh-brand__isotype {
+        display: none;
+    }
+
     @media (min-width: 1024px) {
         .bh-sidebar--collapsed .bh-brand span,
+        .bh-sidebar--collapsed nav > p,
         .bh-sidebar--collapsed nav > div,
         .bh-sidebar--collapsed nav > span,
         .bh-sidebar--collapsed > .bh-surface p {
@@ -108,6 +113,28 @@
             flex: none;
             margin-inline: auto;
             gap: 0;
+        }
+
+        .bh-sidebar--collapsed .bh-brand__wordmark {
+            display: none;
+        }
+
+        .bh-sidebar--collapsed .bh-brand__isotype {
+            display: block;
+        }
+
+        .bh-sidebar--collapsed [data-report-navigation] > summary {
+            justify-content: center;
+            gap: 0;
+        }
+
+        .bh-sidebar--collapsed [data-report-navigation] > summary > span {
+            gap: 0;
+            font-size: 0;
+        }
+
+        .bh-sidebar--collapsed [data-report-navigation] > summary > [data-icon] {
+            display: none;
         }
 
         .bh-sidebar--collapsed .bh-sidebar__collapse-button {

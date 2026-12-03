@@ -30,7 +30,8 @@
             >
                 <div class="bh-sidebar__header flex items-center justify-between gap-4 px-3">
                     <a href="{{ route('tenant.dashboard', $barbershop) }}" class="bh-brand" aria-label="Barvel, inicio">
-                        <img src="{{ asset('images/logo.png') }}" alt="Barvel" class="h-10 w-auto shrink-0 object-contain">
+                        <img src="{{ asset('images/logo.png') }}" alt="Barvel" class="bh-brand__wordmark h-10 w-auto shrink-0 object-contain">
+                        <img src="{{ asset('images/isotipo.png') }}" alt="Barvel" width="40" height="40" class="bh-brand__isotype h-10 w-10 shrink-0 object-contain">
                     </a>
                     <button type="button" class="bh-sidebar__collapse-button hidden rounded-md p-2 text-barvelio-subtle transition-colors duration-150 hover:bg-barvelio-surface-muted hover:text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold active:scale-95 motion-reduce:transition-none lg:inline-flex" x-on:click="sidebarCollapsed = ! sidebarCollapsed; localStorage.setItem('bh-sidebar-collapsed', sidebarCollapsed)" :aria-label="sidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'" :title="sidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'">
                         <x-ui.icon name="arrow-right" class="h-4 w-4 transition-transform duration-150 motion-reduce:transition-none" x-bind:class="sidebarCollapsed ? 'rotate-0' : 'rotate-180'" />
@@ -87,7 +88,7 @@
                             </x-ui.nav-link>
                         @endif
                         <details data-report-navigation="desktop mobile" class="group mt-6 border-t border-barvelio-border pt-5" @if ($activePage === 'reports') open @endif>
-                            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-barvelio-muted transition-colors duration-150 hover:bg-barvelio-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold active:scale-[0.99] motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
+                            <summary title="Reportes" class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-barvelio-muted transition-colors duration-150 hover:bg-barvelio-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold active:scale-[0.99] motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
                                 <span class="inline-flex items-center gap-3">
                                     <x-ui.icon name="status" class="h-5 w-5" />
                                     Reportes

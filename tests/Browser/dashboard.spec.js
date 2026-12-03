@@ -190,8 +190,35 @@ for (const role of ['owner', 'barber']) {
             } else {
                 await page.getByRole('button', { name: 'Contraer menú lateral', exact: true }).click();
                 await expect(page.getByRole('button', { name: 'Expandir menú lateral', exact: true })).toBeVisible();
+                const sidebar = page.locator('aside.bh-sidebar');
+                for (const group of await sidebar.getByRole('navigation', { name: 'Navegación de barbería' }).locator(':scope > p').all()) {
+                    await expect(group).toBeHidden();
+                }
+                if (role === 'owner') {
+                    const reports = sidebar.locator('[data-report-navigation] > summary');
+                    await expect(reports).toHaveAttribute('title', 'Reportes');
+                    await expect(reports.locator(':scope > span').first()).toHaveCSS('font-size', '0px');
+                }
+                await expect(sidebar.locator('.bh-brand img:visible')).toHaveCount(1);
+                await expect(sidebar.locator('.bh-brand img:visible')).toHaveAttribute('src', /images\/isotipo\.png$/);
+                await expect(sidebar.getByRole('link', { name: role === 'owner' ? 'Agenda' : 'Mi agenda', exact: true })).toBeVisible();
+                await page.screenshot({ path: testInfo.outputPath(`${role}-${width}-collapsed.png`), fullPage: true });
                 await noHorizontalOverflow(page);
+                await page.reload();
+                await expect(page.getByRole('button', { name: 'Expandir menú lateral', exact: true })).toBeVisible();
+                await expect(sidebar.locator('.bh-brand img:visible')).toHaveAttribute('src', /images\/isotipo\.png$/);
+                await page.setViewportSize({ width: 768, height: 900 });
+                await page.getByRole('button', { name: 'Abrir menú', exact: true }).click();
+                await expect(sidebar.locator('.bh-brand img:visible')).toHaveAttribute('src', /images\/logo\.png$/);
+                await expect(sidebar.getByRole('navigation', { name: 'Navegación de barbería' }).locator(':scope > p').first()).toBeVisible();
+                await page.keyboard.press('Escape');
+                await page.setViewportSize({ width, height: 900 });
+                await expect(sidebar.locator('.bh-brand img:visible')).toHaveAttribute('src', /images\/isotipo\.png$/);
                 await page.getByRole('button', { name: 'Expandir menú lateral', exact: true }).click();
+                await expect(sidebar.locator('.bh-brand img:visible')).toHaveAttribute('src', /images\/logo\.png$/);
+                for (const group of await sidebar.getByRole('navigation', { name: 'Navegación de barbería' }).locator(':scope > p').all()) {
+                    await expect(group).toBeVisible();
+                }
             }
 
             await page.screenshot({ path: testInfo.outputPath(`${role}-${width}.png`), fullPage: true });
