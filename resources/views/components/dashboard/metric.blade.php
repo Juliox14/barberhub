@@ -1,14 +1,33 @@
-@props(['label', 'value', 'context', 'icon' => null])
+@props(['label', 'value', 'context', 'icon' => null, 'progress' => null, 'tone' => 'brand', 'compact' => false])
 
-<article {{ $attributes->class(['rounded-xl border border-barvelio-border bg-barvelio-surface p-4 sm:p-5']) }}>
+@php
+    $iconTone = match ($tone) {
+        'success' => 'bg-emerald-400/10 text-emerald-300',
+        'warning' => 'bg-amber-400/10 text-amber-300',
+        'info' => 'bg-sky-400/10 text-sky-300',
+        default => 'bg-barvelio-gold/10 text-barvelio-gold-soft',
+    };
+@endphp
+
+<article {{ $attributes->class(['flex min-h-28 flex-col justify-between rounded-xl border border-barvelio-border bg-barvelio-surface p-4']) }}>
     <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-            <h2 class="text-xs font-medium text-barvelio-subtle sm:text-sm">{{ $label }}</h2>
-            <p class="mt-2 text-2xl font-bold tabular-nums tracking-tight text-barvelio-ivory sm:text-3xl">{{ $value }}</p>
-        </div>
+        <h2 class="min-w-0 text-sm font-medium leading-5 text-barvelio-muted">{{ $label }}</h2>
         @if ($icon)
-            <span class="shrink-0 rounded-lg bg-barvelio-gold/10 p-2.5 text-barvelio-gold-soft" aria-hidden="true">{{ $icon }}</span>
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {{ $iconTone }}" aria-hidden="true">
+                <x-ui.icon :name="$icon" class="h-6 w-6" />
+            </span>
         @endif
     </div>
-    <p class="mt-2 text-xs leading-5 text-barvelio-subtle">{{ $context }}</p>
+    <div class="mt-2 flex items-end justify-between gap-3">
+        <p class="font-bold tabular-nums tracking-tight text-barvelio-ivory {{ $compact ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl' }}">{{ $value }}</p>
+        @if ($progress !== null)
+            <span class="text-sm font-semibold tabular-nums text-barvelio-muted">{{ $progress }}%</span>
+        @endif
+    </div>
+    @if ($progress !== null)
+        <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-barvelio-surface-muted" role="progressbar" aria-label="{{ $label }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress }}">
+            <div class="h-full rounded-full bg-barvelio-gold" style="width: {{ $progress }}%"></div>
+        </div>
+    @endif
+    <p class="mt-1 text-sm leading-5 text-barvelio-subtle">{{ $context }}</p>
 </article>

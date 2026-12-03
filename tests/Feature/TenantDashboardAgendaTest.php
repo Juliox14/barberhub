@@ -72,7 +72,7 @@ class TenantDashboardAgendaTest extends TestCase
 
         $this->actingAs($owner)->get(route('tenant.dashboard', $barbershop, false))
             ->assertOk()
-            ->assertSee('No quedan citas por atender hoy')
+            ->assertSee('No quedan citas para hoy')
             ->assertDontSee('Primer servicio')
             ->assertDontSee('Servicio programado')
             ->assertDontSee('Ejemplo');

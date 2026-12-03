@@ -130,7 +130,7 @@ class TenantDashboardPresentationTest extends TestCase
             ->get(route('tenant.dashboard', $barbershop, false))
             ->assertOk()
             ->assertSee('Resumen del negocio')
-            ->assertSee('max-w-7xl', false)
+            ->assertSee('max-w-[1600px]', false)
             ->assertSee(route('tenant.services.index', $barbershop), false);
 
         $admin = User::factory()->create();

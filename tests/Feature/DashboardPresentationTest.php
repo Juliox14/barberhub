@@ -25,7 +25,8 @@ class DashboardPresentationTest extends TestCase
         $response->assertSee('Resumen del negocio')
             ->assertSee('Ocupación')
             ->assertDontSee('America/Mexico_City')
-            ->assertDontSee('Ingresos cobrados');
+            ->assertDontSee('Ingresos cobrados')
+            ->assertDontSee('No hay registros de pago disponibles');
 
         $sidebar = $this->tenantSidebar($response->getContent());
         $this->assertSame(['Operación', 'Negocio'], $sidebar['groups']);
