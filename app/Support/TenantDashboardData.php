@@ -178,7 +178,7 @@ final class TenantDashboardData
             'remaining' => $scheduled,
             'occupancy' => $occupancy,
             'available_minutes' => $availableMinutes,
-            'progress_total' => $scheduled + $completed,
+            'progress_total' => $appointments->where('status', Appointment::STATUS_SCHEDULED)->count() + $completed,
         ];
         if ($mode === 'business') {
             $result['working_barbers'] = count(array_filter($schedules, fn (array $schedule): bool => $schedule['start'] !== null));

@@ -116,7 +116,7 @@ class RoleDashboardTest extends TestCase
                 return $dashboard['metrics']['total'] === 1
                     && $dashboard['metrics']['completed'] === 0
                     && $dashboard['metrics']['remaining'] === 0
-                    && $dashboard['metrics']['progress_total'] === 0
+                    && $dashboard['metrics']['progress_total'] === 1
                     && $dashboard['classification'] === [
                         'upcoming' => 0,
                         'current' => 0,
@@ -167,7 +167,8 @@ class RoleDashboardTest extends TestCase
                 'completed' => 1,
                 'cancelled' => 1,
                 'no_show' => 1,
-            ] && array_sum($dashboard['classification']) === $dashboard['metrics']['total']);
+            ] && array_sum($dashboard['classification']) === $dashboard['metrics']['total']
+                && $dashboard['metrics']['progress_total'] === 4);
     }
 
     public function test_personal_dashboard_navigation_uses_the_barbers_own_next_workday(): void
