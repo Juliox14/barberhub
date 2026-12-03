@@ -267,6 +267,71 @@
     }
 }
 
+/* Composición y microinteracciones de los dashboards */
+.dashboard-root a,
+.dashboard-root button {
+    transition-duration: 180ms;
+    transition-property: background-color, border-color, box-shadow, color, transform;
+    transition-timing-function: ease-out;
+}
+
+.dashboard-root a:active,
+.dashboard-root button:not(:disabled):active {
+    transform: scale(0.98);
+}
+
+.dashboard-personal__header {
+    grid-area: header;
+}
+
+.dashboard-personal__hero {
+    grid-area: hero;
+}
+
+.dashboard-personal__agenda {
+    grid-area: agenda;
+}
+
+.dashboard-personal__metrics {
+    grid-area: metrics;
+}
+
+.dashboard-personal__links {
+    grid-area: links;
+}
+
+.dashboard-personal {
+    grid-template-areas: "header" "hero" "agenda" "metrics";
+}
+
+.dashboard-personal--with-links {
+    grid-template-areas: "header" "hero" "agenda" "metrics" "links";
+}
+
+@media (min-width: 1024px) {
+    .dashboard-personal {
+        grid-template-areas: "header" "hero" "metrics" "agenda";
+    }
+
+    .dashboard-personal--with-links {
+        grid-template-areas: "header" "hero" "metrics" "agenda" "links";
+    }
+}
+
+@media (min-width: 1280px) {
+    .dashboard-personal--with-links {
+        grid-template-columns: minmax(0, 1.65fr) minmax(18rem, 0.9fr);
+        grid-template-areas: "header header" "hero hero" "metrics metrics" "agenda links";
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-root a:active,
+    .dashboard-root button:not(:disabled):active {
+        transform: none;
+    }
+}
+
 /* Autocompletado del navegador en interfaces oscuras */
 :is(.auth-page, .bh-app) input:-webkit-autofill,
 :is(.auth-page, .bh-app) input:-webkit-autofill:hover,

@@ -19,7 +19,7 @@
         @endif
     </div>
     <div class="mt-2 flex items-end justify-between gap-3">
-        <p class="font-bold tabular-nums tracking-tight text-barvelio-ivory {{ $compact ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl' }}">{{ $value }}</p>
+        <p class="min-w-0 break-words font-bold tabular-nums tracking-tight text-barvelio-ivory {{ $compact ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl' }}">{{ $value }}</p>
         @if ($progress !== null)
             <span class="text-sm font-semibold tabular-nums text-barvelio-muted">{{ $progress }}%</span>
         @endif
@@ -29,5 +29,5 @@
             <div class="h-full rounded-full bg-barvelio-gold" style="width: {{ $progress }}%"></div>
         </div>
     @endif
-    <p class="mt-1 text-sm leading-5 text-barvelio-subtle">{{ $context }}</p>
+    <p class="mt-1 text-sm leading-5 text-barvelio-muted">{{ $context }}</p>
 </article>

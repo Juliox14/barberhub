@@ -25,10 +25,15 @@ $app->make(Kernel::class)->bootstrap();
 
 if (in_array('--seed', $argv ?? [], true)) {
     $scenario = getenv('BARVEL_DASHBOARD_SCENARIO') ?: 'next';
-    if (! in_array($scenario, ['next', 'current', 'finished', 'off', 'zero', 'multiple', 'stale'], true)) {
+    if (! in_array($scenario, ['before', 'next', 'current', 'finished', 'off', 'zero', 'multiple', 'stale'], true)) {
         throw new InvalidArgumentException('Unknown dashboard browser scenario.');
     }
-    $clock = CarbonImmutable::now('UTC')->next('Monday')->setTime($scenario === 'finished' ? 18 : 10, $scenario === 'finished' ? 30 : 0);
+    $hour = match ($scenario) {
+        'before' => 8,
+        'finished' => 18,
+        default => 10,
+    };
+    $clock = CarbonImmutable::now('UTC')->next('Monday')->setTime($hour, $scenario === 'finished' ? 30 : 0);
     $date = $clock->toDateString();
     file_put_contents($state.'/dashboard-clock', $clock->toIso8601String());
     CarbonImmutable::setTestNow($clock);
@@ -76,7 +81,7 @@ if (in_array('--seed', $argv ?? [], true)) {
     ]);
 
     $rows = match ($scenario) {
-        'zero', 'off', 'finished' => [],
+        'before', 'zero', 'off', 'finished' => [],
         'stale' => [[$barber, 'Personal elapsed customer', '08:00', '08:30', Appointment::STATUS_SCHEDULED]],
         'current' => [
             [$ownerBarber, 'Owner current customer', '09:45', '10:15', Appointment::STATUS_SCHEDULED],

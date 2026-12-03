@@ -1,5 +1,14 @@
-<div class="mx-auto max-w-[1600px] space-y-5 sm:space-y-6">
-    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+@php
+    $heroContextUrl = ! $dashboard['next'] && in_array($dashboard['next_empty_title'], ['Jornada finalizada', 'Día libre'], true)
+        ? $dashboard['schedule']['next_working_url']
+        : null;
+    $quickActions = collect($heroContextUrl === null && $dashboard['schedule']['next_working_url'] ? [[
+        'label' => 'Próxima jornada',
+        'url' => $dashboard['schedule']['next_working_url'],
+    ]] : []);
+@endphp
+<div class="dashboard-personal dashboard-personal--{{ $quickActions->isNotEmpty() ? 'with-links' : 'without-links' }} mx-auto grid max-w-[1600px] gap-5 sm:gap-6">
+    <header class="dashboard-personal__header flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
             <p class="text-sm font-medium text-barvelio-muted">{{ $dashboard['date_label'] }} · {{ $dashboard['now_label'] }}</p>
             <h1 class="mt-1 text-2xl font-bold tracking-[-0.03em] text-barvelio-ivory sm:text-3xl">¡Hola, {{ $dashboard['greeting'] }}!</h1>
@@ -32,14 +41,19 @@
                 'Cita pendiente de actualizar' => 'stale',
                 default => 'empty',
             };
-        $heroTone = $heroWarning
+        $heroNeutral = in_array($dashboard['next_empty_title'], ['Jornada por comenzar', 'Jornada finalizada', 'Día libre', 'Día cerrado'], true);
+        $heroUnavailable = in_array($dashboard['next_empty_title'], ['Horario sin configurar', 'Horario del negocio sin configurar'], true);
+        $heroTone = $heroWarning || $heroUnavailable
             ? 'bg-amber-400/10 text-amber-300'
-            : ($dashboard['next_empty_title'] === 'Jornada finalizada' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-barvelio-gold/10 text-barvelio-gold-soft');
+            : ($heroNeutral ? 'bg-barvelio-surface-muted text-barvelio-muted' : ($dashboard['next_empty_title'] === 'Disponibilidad restante' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-barvelio-gold/10 text-barvelio-gold-soft'));
+        $heroBorderTone = $heroWarning || $heroUnavailable
+            ? 'border-amber-400/35'
+            : ($heroNeutral ? 'border-barvelio-border' : ($dashboard['next_empty_title'] === 'Disponibilidad restante' ? 'border-emerald-400/25' : 'border-barvelio-gold/25'));
         $heroContext = $dashboard['next_empty_title'] === 'Día libre' && $dashboard['schedule']['next_working_date']
             ? 'Hoy no tienes horario de trabajo.'
             : $dashboard['next_context'];
     @endphp
-    <section class="rounded-2xl border {{ $heroWarning ? 'border-amber-400/35' : 'border-barvelio-gold/25' }} bg-barvelio-surface p-4 sm:p-5" aria-labelledby="next-appointment-heading">
+    <section class="dashboard-personal__hero rounded-2xl border {{ $heroBorderTone }} bg-barvelio-surface p-4 sm:p-5" aria-labelledby="next-appointment-heading">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
             <div class="flex min-w-0 flex-1 items-start gap-3">
                 <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl {{ $heroTone }}" aria-hidden="true">
@@ -89,7 +103,7 @@
     @php
         $agendaFinished = in_array($dashboard['next_empty_title'], ['Jornada finalizada', 'Día libre'], true);
     @endphp
-    <section class="min-w-0 rounded-2xl border border-barvelio-border bg-barvelio-surface" aria-labelledby="personal-agenda-heading">
+    <section class="dashboard-personal__agenda min-w-0 rounded-2xl border border-barvelio-border bg-barvelio-surface" aria-labelledby="personal-agenda-heading">
         <header class="flex flex-wrap items-center justify-between gap-3 border-b border-barvelio-border px-4 py-4 sm:px-5">
             <div class="flex items-center gap-3">
                 <span class="text-barvelio-gold-soft" aria-hidden="true"><x-ui.icon name="calendar" class="h-5 w-5" /></span>
@@ -123,35 +137,22 @@
         @endif
     </section>
 
-    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Resumen de mi jornada">
+    <section class="dashboard-personal__metrics grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Resumen de mi jornada">
         <x-dashboard.metric label="Mis citas" :value="$dashboard['metrics']['total']" context="En mi agenda de hoy" icon="calendar" />
         <x-dashboard.metric label="Completadas" :value="$dashboard['metrics']['completed']" :context="$dashboard['metrics']['progress_total'] > 0 ? 'De '.$dashboard['metrics']['progress_total'].' '.($dashboard['metrics']['progress_total'] === 1 ? 'cita de hoy' : 'citas de hoy') : 'Sin citas activas'" icon="completed" tone="success" :progress="$dashboard['metrics']['progress_total'] > 0 ? round($dashboard['metrics']['completed'] / $dashboard['metrics']['progress_total'] * 100) : null" />
         <x-dashboard.metric label="Ocupación" :value="$dashboard['metrics']['occupancy'] === null ? '—' : $dashboard['metrics']['occupancy'].'%'" :context="$dashboard['metrics']['occupancy'] === null ? 'Disponibilidad no calculable' : ($dashboard['metrics']['available_minutes'] >= 60 ? intdiv($dashboard['metrics']['available_minutes'], 60).' h'.($dashboard['metrics']['available_minutes'] % 60 > 0 ? ' '.($dashboard['metrics']['available_minutes'] % 60).' min' : '').' de jornada' : $dashboard['metrics']['available_minutes'].' min de jornada')" icon="occupancy" tone="info" />
         <x-dashboard.metric label="Mi horario" :value="str_contains($dashboard['schedule']['label'], '–') ? str_replace(':00', '', $dashboard['schedule']['label']).' h' : $dashboard['schedule']['label']" context="Horario de hoy" icon="hours" :compact="true" />
     </section>
 
-    @php
-        $quickActions = collect($dashboard['links'])->reject(fn (array $link): bool => $link['label'] === 'Google Calendar')->values();
-    @endphp
     @if ($quickActions->isNotEmpty())
-        <nav aria-label="Accesos de mi trabajo">
+        <nav class="dashboard-personal__links" aria-label="Accesos de mi trabajo">
             <h2 class="text-base font-semibold text-barvelio-ivory">Accesos rápidos</h2>
-            <ul class="mt-3 grid max-w-3xl gap-3 sm:grid-cols-2">
+            <ul class="mt-3 grid gap-3">
                 @foreach ($quickActions as $link)
-                    @php
-                        $actionIcon = match ($link['label']) {
-                            'Agenda' => 'calendar',
-                            'Mis servicios' => 'services',
-                            'Mi perfil' => 'profile',
-                            'Clientes' => 'clients',
-                            default => 'arrow-right',
-                        };
-                        $actionLabel = $link['label'] === 'Agenda' ? 'Mi agenda' : $link['label'];
-                    @endphp
                     <li>
                         <a href="{{ $link['url'] }}" class="flex min-h-14 items-center gap-3 rounded-xl border border-barvelio-border bg-barvelio-surface px-4 text-sm font-semibold text-barvelio-muted transition hover:border-barvelio-gold/40 hover:text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
-                            <span class="text-barvelio-gold-soft" aria-hidden="true"><x-ui.icon :name="$actionIcon" class="h-5 w-5" /></span>
-                            <span class="min-w-0 flex-1">{{ $actionLabel }}</span><span aria-hidden="true">→</span>
+                            <span class="text-barvelio-gold-soft" aria-hidden="true"><x-ui.icon name="calendar" class="h-5 w-5" /></span>
+                            <span class="min-w-0 flex-1 py-3">{{ $link['label'] }}<span class="mt-1 block text-sm font-normal text-barvelio-muted">{{ $dashboard['schedule']['next_working_day'] }}</span></span><span aria-hidden="true">→</span>
                         </a>
                     </li>
                 @endforeach

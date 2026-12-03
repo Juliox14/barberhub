@@ -70,7 +70,16 @@
                     @endforeach
                 </ol>
             @else
-                <x-dashboard.empty icon="empty" title="No quedan citas para hoy" description="Consulta la programación de los próximos días." :action-url="$dashboard['tomorrow_url']" action-label="Ver agenda de mañana" />
+                @php
+                    $beforeBusinessHours = $dashboard['schedule']['state'] === 'outside_hours'
+                        && str_contains($dashboard['schedule']['label'], '–')
+                        && $dashboard['now_label'] < substr($dashboard['schedule']['label'], 0, 5);
+                    $emptyTitle = $beforeBusinessHours ? 'La jornada aún no comienza' : 'No quedan citas para hoy';
+                    $emptyDescription = $beforeBusinessHours
+                        ? 'La jornada comienza a las '.substr($dashboard['schedule']['label'], 0, 5).'. Consulta la programación de los próximos días.'
+                        : 'Consulta la programación de los próximos días.';
+                @endphp
+                <x-dashboard.empty icon="empty" :title="$emptyTitle" :description="$emptyDescription" :action-url="$dashboard['tomorrow_url']" action-label="Ver agenda de mañana" />
             @endif
         </section>
 
@@ -95,8 +104,8 @@
                         @php
                             $stateTone = match ($member['state_label']) {
                                 'Disponible' => 'bg-emerald-400',
-                                'Cita en horario' => 'bg-sky-300',
-                                'Fuera de horario' => 'bg-amber-300',
+                                'Cita en horario' => 'bg-barvelio-gold',
+                                'Horario sin configurar', 'Horario del negocio sin configurar' => 'bg-amber-300',
                                 default => 'bg-barvelio-subtle',
                             };
                         @endphp

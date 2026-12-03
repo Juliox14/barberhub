@@ -29,13 +29,18 @@ async function closeMobileNotices(page) {
 }
 
 async function noHorizontalOverflow(page) {
+    await expect(page.locator('body.bh-app')).toHaveCSS('background-color', 'rgb(12, 11, 9)');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
 async function assertKeyboardFocus(page, locator) {
     await locator.focus();
     await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => document.activeElement?.matches(':focus-visible') ?? false)).toBe(true);
+    expect(await page.evaluate(() => {
+        const element = document.activeElement;
+        const style = getComputedStyle(element);
+        return element.matches(':focus-visible') && (style.boxShadow !== 'none' || (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0));
+    })).toBe(true);
 }
 
 test('owner sees business operations and can switch to a personal workday on desktop and mobile', async ({ page }, testInfo) => {
@@ -127,14 +132,30 @@ test('dashboard refresh keeps server-rendered content on failure and succeeds on
         await route.continue();
     });
 
-    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    const refresh = page.getByRole('button', { name: 'Actualizar', exact: true });
+    const durations = await refresh.evaluate(element => getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat));
+    expect(durations.every(duration => duration >= 0.15 && duration <= 0.2)).toBe(true);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await refresh.click();
     await expect.poll(() => held).toBe(true);
     await expect(page.getByText('Actualizando la jornada… El contenido actual sigue disponible.', { exact: true })).toBeVisible();
     await expect(page.locator('[data-dashboard-content]')).toHaveAttribute('aria-busy', 'true');
-    await expect(page.getByRole('button', { name: 'Actualizando…', exact: true })).toBeDisabled();
+    const loadingButton = page.getByRole('button', { name: 'Actualizando…', exact: true });
+    await expect(loadingButton).toBeDisabled();
+    const motion = await loadingButton.evaluate(element => ({
+        duration: getComputedStyle(element).transitionDuration,
+        animations: Array.from(element.querySelectorAll('*'), child => getComputedStyle(child).animationName),
+    }));
+    expect(motion.duration.split(',').every(duration => parseFloat(duration) <= 0.00001)).toBe(true);
+    expect(motion.animations.every(name => name === 'none')).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('business-loading.png'), fullPage: true });
     releaseFailure();
-    await expect(page.getByText(/No se pudo actualizar\. Se conserva el contenido actual\. Reintenta\./)).toBeVisible();
+    const failure = page.getByText(/No se pudo actualizar\. Se conserva el contenido actual\. Reintenta\./);
+    await expect(failure).toBeVisible();
+    expect(await failure.evaluate(element => {
+        const [red, green, blue] = getComputedStyle(element).color.match(/[\d.]+/g).map(Number);
+        return red > green * 1.2 && red > blue * 1.2;
+    })).toBe(true);
     await expect(page.getByText('Owner next customer', { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('business-refresh-error.png'), fullPage: true });
 
@@ -179,6 +200,7 @@ for (const role of ['owner', 'barber']) {
 }
 
 const personalScenarios = {
+    before: 'Jornada por comenzar',
     next: 'Personal next customer',
     current: 'Personal current customer',
     finished: 'Jornada finalizada',
@@ -197,9 +219,12 @@ for (const [scenario, title] of Object.entries(personalScenarios)) {
         await expect(page.locator('#next-appointment-heading')).toHaveText(title);
         const agenda = page.getByRole('region', { name: 'Mi agenda de hoy' });
         const progress = page.getByRole('progressbar', { name: 'Completadas', exact: true });
-        if (['finished', 'off', 'zero'].includes(scenario)) {
+        if (['before', 'finished', 'off', 'zero'].includes(scenario)) {
             await expect(progress).toHaveCount(0);
             await expect(agenda.getByRole('heading', { name: /Hoy no|Todavía no/ })).toBeVisible();
+        }
+        if (scenario === 'before') {
+            await expect(agenda.getByText(/No quedan citas para hoy/)).toHaveCount(0);
         }
         if (['finished', 'off'].includes(scenario)) {
             await expect(page.getByRole('link', { name: 'Ver agenda', exact: true })).toHaveAttribute('href', new RegExp('date=' + fixture.next_working_date));
@@ -214,33 +239,91 @@ for (const [scenario, title] of Object.entries(personalScenarios)) {
         }
         await expect(page.getByRole('navigation', { name: 'Accesos de mi trabajo' }).getByRole('link', { name: /Google Calendar/ })).toHaveCount(0);
         const positions = await page.locator('[data-dashboard-content]').evaluate(root => {
-            const top = selector => root.querySelector(selector).getBoundingClientRect().top;
-            return [
-                top('[aria-labelledby="next-appointment-heading"]'),
-                top('[aria-labelledby="personal-agenda-heading"]'),
-                top('[aria-label="Resumen de mi jornada"]'),
-                top('[aria-label="Accesos de mi trabajo"]'),
-            ];
+            const rect = selector => {
+                const element = root.querySelector(selector);
+                if (!element) return null;
+                const { top, left, right } = element.getBoundingClientRect();
+                return { top, left, right };
+            };
+            return {
+                hero: rect('[aria-labelledby="next-appointment-heading"]'),
+                agenda: rect('[aria-labelledby="personal-agenda-heading"]'),
+                metrics: rect('[aria-label="Resumen de mi jornada"]'),
+                quick: rect('[aria-label="Accesos de mi trabajo"]'),
+            };
         });
-        expect(positions).toEqual([...positions].sort((left, right) => left - right));
+        if (page.viewportSize().width >= 1280) {
+            expect(positions.hero.top).toBeLessThan(positions.metrics.top);
+            expect(positions.metrics.top).toBeLessThan(positions.agenda.top);
+            if (positions.quick) {
+                expect(Math.abs(positions.quick.top - positions.agenda.top)).toBeLessThan(2);
+                expect(positions.agenda.right).toBeLessThanOrEqual(positions.quick.left);
+            }
+        } else {
+            expect(positions.hero.top).toBeLessThan(positions.agenda.top);
+            expect(positions.agenda.top).toBeLessThan(positions.metrics.top);
+            if (positions.quick) expect(positions.metrics.top).toBeLessThan(positions.quick.top);
+        }
+        const quickNavigation = page.getByRole('navigation', { name: 'Accesos de mi trabajo' });
+        const quickLinks = quickNavigation.getByRole('link');
+        if (['finished', 'off'].includes(scenario)) {
+            await expect(quickNavigation).toHaveCount(0);
+        } else {
+            await expect(quickLinks).toHaveCount(1);
+            await expect(quickLinks.first()).toHaveAttribute('href', new RegExp('date=' + fixture.next_working_date));
+        }
+        if (['before', 'finished', 'off'].includes(scenario)) {
+            expect(await page.locator('.dashboard-personal__hero > div > div > span[aria-hidden="true"]').first().evaluate(icon => {
+                const channels = getComputedStyle(icon).backgroundColor.match(/[\d.]+/g).map(Number).slice(0, 3);
+                return Math.max(...channels) - Math.min(...channels) <= 30;
+            })).toBe(true);
+        }
+        for (const link of await quickLinks.all()) {
+            const href = await link.getAttribute('href');
+            expect(href).toMatch(/date=\d{4}-\d{2}-\d{2}/);
+        }
+        await expect(page.getByRole('link', { name: /Icons8/ })).toHaveCount(1);
         await noHorizontalOverflow(page);
         await page.screenshot({ path: testInfo.outputPath(`personal-${scenario}.png`), fullPage: true });
     });
 }
 
-for (const scenario of ['stale', 'multiple']) {
-    test(`business scenario ${scenario} reconciles appointment totals and prioritizes attention`, async ({ page }, testInfo) => {
+for (const scenario of ['before', 'next', 'current', 'finished', 'off', 'zero', 'stale', 'multiple']) {
+    test(`business scenario ${scenario} presents honest operations and prioritizes attention`, async ({ page }, testInfo) => {
         const fixture = await seedDashboard(page, scenario);
         await signIn(page, 'weekly@example.test');
         await page.goto(dashboardPath);
         await closeMobileNotices(page);
         const attention = page.getByRole('region', { name: /Requiere atención/ });
-        await expect(attention).toBeVisible();
-        await expect(attention.getByRole('link', { name: /ya terminó sin actualizarse/ })).toHaveAttribute('href', /appointment=\d+/);
-        await expect(page.getByText(/Desglose de hoy:/)).toContainText('1 sin actualizar');
+        if (!['stale', 'multiple'].includes(scenario)) {
+            await expect(attention).toHaveCount(0);
+            if (scenario === 'before') await expect(page.getByText(/No quedan citas para hoy/)).toHaveCount(0);
+        } else {
+            await expect(attention).toBeVisible();
+            await expect(attention.getByRole('link', { name: /ya terminó sin actualizarse/ })).toHaveAttribute('href', /appointment=\d+/);
+            await expect(page.getByText(/Desglose de hoy:/)).toContainText('1 sin actualizar');
+        }
         const team = page.getByRole('region', { name: 'Equipo de hoy', exact: true });
-        await expect(team.getByText('Disponible', { exact: true }).first()).toBeVisible();
-        await expect(team.getByText('Fuera de horario', { exact: true })).toBeVisible();
+        if (!['before', 'finished'].includes(scenario)) {
+            const available = team.getByText('Disponible', { exact: true }).first();
+            await expect(available).toBeVisible();
+            await expect(available.locator('span')).toHaveCSS('background-color', 'rgb(52, 211, 153)');
+        }
+        const outside = team.getByText('Fuera de horario', { exact: true }).first();
+        await expect(outside).toBeVisible();
+        expect(await outside.locator('span').evaluate(dot => {
+            const channels = getComputedStyle(dot).backgroundColor.match(/[\d.]+/g).map(Number).slice(0, 3);
+            return Math.max(...channels) - Math.min(...channels) <= 30;
+        })).toBe(true);
+        if (['current', 'multiple'].includes(scenario)) {
+            await expect(team.getByText('Cita en horario', { exact: true }).first().locator('span')).toHaveCSS('background-color', 'rgb(218, 174, 87)');
+        }
+        if (scenario === 'off') {
+            expect(await team.getByText('Día libre', { exact: true }).first().locator('span').evaluate(dot => {
+                const channels = getComputedStyle(dot).backgroundColor.match(/[\d.]+/g).map(Number).slice(0, 3);
+                return Math.max(...channels) - Math.min(...channels) <= 30;
+            })).toBe(true);
+        }
         await expect(page.getByText(/no tiene registros de pago/)).toHaveCount(0);
         await noHorizontalOverflow(page);
         await page.screenshot({ path: testInfo.outputPath(`business-${scenario}.png`), fullPage: true });
