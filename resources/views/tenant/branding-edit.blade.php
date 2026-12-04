@@ -47,6 +47,7 @@
             x-data="tenantBrandingEditor($el, JSON.parse($el.dataset.initial), JSON.parse($el.dataset.drafts))"
             data-initial="{{ $encodeForAttribute($initialBranding) }}"
             data-drafts="{{ $encodeForAttribute($draftValues) }}"
+            data-location-preview-url="{{ route('tenant.branding.location-preview', $barbershop) }}"
             x-on:submit="allowSubmit = true"
         >
             @csrf
@@ -84,7 +85,7 @@
                     <button type="button" x-on:click="resetColors()" class="mt-4 inline-flex min-h-10 items-center rounded-lg border border-barvelio-border px-3 py-2 text-sm font-semibold text-barvelio-ivory hover:bg-barvelio-surface-muted">Restablecer colores predeterminados</button>
                 </section>
 
-                <details class="bh-branding-editor__section">
+                <details class="bh-branding-editor__section" @if ($errors->hasAny(['logo', 'cover'])) open @endif>
                     <summary><span><span class="bh-branding-editor__eyebrow">02 · Imágenes</span><strong>Logo y portada</strong></span><span class="bh-branding-editor__summary-hint">PNG, JPEG o WebP</span></summary>
                     <p class="mb-4 text-sm leading-6 text-barvelio-muted">El logo admite hasta 2 MB y la portada hasta 5 MB (máximo 4096 × 4096 px). Las imágenes se conservan si no eliges un reemplazo.</p>
                     <div class="grid min-w-0 gap-4 sm:grid-cols-2">
@@ -93,11 +94,14 @@
                             'cover' => ['Portada', $barbershop->brand_cover_path, '5 MB'],
                         ] as $field => [$label, $path, $limit])
                             <label for="{{ $field }}" class="bh-branding-editor__upload">
+                                <img data-upload-preview="{{ $field }}" class="bh-branding-editor__thumbnail" :src="values.{{ $field }}Url || null" x-show="values.{{ $field }}Url" x-cloak alt="Vista previa de {{ mb_strtolower($label) }}">
                                 <span class="bh-branding-editor__upload-icon" aria-hidden="true"><img src="{{ asset('images/icons/brand-editor-download.png') }}" alt="" width="24" height="24"></span>
                                 <span class="font-semibold text-barvelio-ivory">{{ $label }}</span>
                                 <span class="text-xs text-barvelio-subtle">{{ $limit }} · máximo 4096 × 4096 px</span>
-                                <input id="{{ $field }}" name="{{ $field }}" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" x-ref="{{ $field }}" x-on:change="selectFile('{{ $field }}', $event.target.files[0])" class="mt-2 block min-h-11 w-full min-w-0 text-sm text-barvelio-muted file:mr-3 file:max-w-[calc(100%-1rem)] file:rounded-md file:border-0 file:bg-barvelio-surface-muted file:px-3 file:py-2 file:font-semibold file:text-barvelio-ivory">
-                                @if ($path)<span class="text-xs text-barvelio-subtle">Imagen actual guardada</span>@endif
+                                <input id="{{ $field }}" name="{{ $field }}" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" x-ref="{{ $field }}" x-on:change="selectFile('{{ $field }}', $event.target.files[0])" class="sr-only" aria-describedby="{{ $field }}-selection">
+                                <span class="bh-branding-editor__upload-action" x-text="values.{{ $field }}Url ? 'Sustituir imagen' : 'Seleccionar imagen'">Seleccionar imagen</span>
+                                <span id="{{ $field }}-selection" class="bh-branding-editor__filename" x-text="selectedFiles.{{ $field }}?.name || (saved.{{ $field }}Url ? 'Imagen guardada' : 'Ningún archivo seleccionado')">{{ $path ? 'Imagen guardada' : 'Ningún archivo seleccionado' }}</span>
+                                <span x-show="fileErrors.{{ $field }}" x-text="fileErrors.{{ $field }}" role="alert" class="text-sm text-rose-300"></span>
                                 @error($field)<span class="text-sm text-rose-300">{{ $message }}</span>@enderror
                             </label>
                         @endforeach
@@ -115,6 +119,7 @@
                     <summary><span class="bh-branding-editor__summary-label"><img src="{{ asset('images/icons/brand-editor-location.png') }}" alt="" width="24" height="24"><span><span class="bh-branding-editor__eyebrow">04 · Ubicación</span><strong>Cómo encontrarte</strong></span></span><span class="bh-branding-editor__summary-hint">Opcional</span></summary>
                     <div class="mt-4">
                         <x-barbershop-location-fields :barbershop="$barbershop" :branding-editor="true" />
+                        <p data-map-preview-error x-show="mapError" x-text="mapError" role="status" class="mt-2 text-sm text-rose-300"></p>
                     </div>
                 </details>
 
@@ -134,7 +139,8 @@
                     <button type="button" class="bh-branding-preview__control" x-on:click="setPreviewMode('mobile')" :aria-pressed="previewMode === 'mobile'"><img src="{{ asset('images/icons/brand-editor-phone.png') }}" alt="" width="18" height="18"><span>Móvil</span></button>
                 </div>
                 <div class="bh-branding-preview__stage" :class="`bh-branding-preview__stage--${previewMode}`">
-                    <iframe data-booking-preview title="Vista previa de la página pública de reservas" sandbox="allow-same-origin" srcdoc="{{ $bookingPreview }}" x-on:load="syncPreview()"></iframe>
+                    <iframe data-booking-preview title="Vista previa de la página pública de reservas" sandbox="allow-same-origin" srcdoc="{{ $bookingPreview }}"></iframe>
+                    <iframe data-branding-preview-map title="Mapa de Google Maps" class="bh-branding-preview__map" hidden loading="lazy"></iframe>
                 </div>
                 <p class="mt-3 text-xs leading-5 text-barvelio-subtle">Vista segura: no ejecuta reservas, verificaciones ni solicitudes de disponibilidad.</p>
                 <p x-effect="syncPreview()" x-show="statusMessage" x-cloak x-bind:role="statusType" aria-live="polite" x-text="statusMessage" class="mt-3 rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2 text-sm text-barvelio-muted"></p>
@@ -145,7 +151,8 @@
                         <button type="button" class="bh-branding-preview__control" x-on:click="closePreview($refs.expandedPreview)" aria-label="Cerrar vista previa">Cerrar</button>
                     </div>
                     <div class="bh-branding-preview__stage bh-branding-preview__stage--expanded" :class="`bh-branding-preview__stage--${previewMode}`">
-                        <iframe data-booking-preview title="Vista previa ampliada de la página pública de reservas" sandbox="allow-same-origin" srcdoc="{{ $bookingPreview }}" x-on:load="syncPreview()"></iframe>
+                        <iframe data-booking-preview title="Vista previa ampliada de la página pública de reservas" sandbox="allow-same-origin" srcdoc="{{ $bookingPreview }}"></iframe>
+                    <iframe data-branding-preview-map title="Mapa de Google Maps" class="bh-branding-preview__map" hidden loading="lazy"></iframe>
                     </div>
                 </dialog>
             </aside>

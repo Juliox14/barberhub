@@ -252,3 +252,63 @@ test('resetting colors changes only the draft and never sends a network request'
     assert.equal(editor.selectedFiles.logo.name, 'nuevo-logo.png');
     assert.equal(editor.preview.logoUrl, 'blob:nuevo-logo.png:0');
 });
+
+function browserEnvironment() {
+    const timers = new Map();
+    const images = [];
+    const requests = [];
+    const document = { addEventListener() {}, removeEventListener() {} };
+    const windowObject = {
+        addEventListener() {}, removeEventListener() {}, cancelAnimationFrame() {}, requestAnimationFrame() { return 1; },
+        setTimeout(callback) { timers.set(callback, callback); return callback; },
+        clearTimeout(id) { timers.delete(id); },
+        Image: class { constructor() { images.push(this); this.naturalWidth = 80; this.naturalHeight = 60; } },
+        fetch(url, options) { return new Promise((resolve) => requests.push({ url, options, resolve })); },
+    };
+    const root = { ownerDocument: document, dataset: { locationPreviewUrl: '/branding/location-preview' }, querySelectorAll: () => [], querySelector: () => ({ value: 'csrf' }) };
+    return { root, windowObject, images, requests, flush() { const callbacks = [...timers.values()]; timers.clear(); callbacks.forEach((callback) => callback()); } };
+}
+
+test('decoded image replacements ignore late loads and discard releases the draft', () => {
+    const environment = browserEnvironment();
+    const { editor, revoked } = createEditor(environment);
+    editor.selectFile('logo', { name: 'first.png', type: 'image/png', size: 100 });
+    editor.selectFile('logo', { name: 'second.png', type: 'image/png', size: 100 });
+    assert.equal(editor.preview.logoUrl, null);
+    environment.images[1].onload();
+    assert.equal(editor.preview.logoUrl, 'blob:second.png:1');
+    environment.images[0].onload();
+    assert.equal(editor.preview.logoUrl, 'blob:second.png:1');
+    assert.ok(revoked.includes('blob:first.png:0'));
+    editor.discard();
+    assert.equal(editor.preview.logoUrl, null);
+    assert.ok(revoked.includes('blob:second.png:1'));
+    editor.dispose();
+});
+
+test('invalid image selection preserves the saved asset and reports Spanish feedback', () => {
+    const environment = browserEnvironment();
+    const { editor } = createEditor({ ...environment, initial: { ...defaults, logoUrl: '/saved-logo' } });
+    editor.selectFile('logo', { name: 'unsafe.svg', type: 'image/svg+xml', size: 100 });
+    assert.equal(editor.preview.logoUrl, '/saved-logo');
+    assert.equal(editor.dirty, false);
+    assert.match(editor.fileErrors.logo, /PNG, JPEG o WebP/);
+    editor.dispose();
+});
+
+test('map draft validation ignores stale responses and never saves editor values', async () => {
+    const environment = browserEnvironment();
+    const { editor } = createEditor(environment);
+    editor.setDraft('google_maps_embed_url', 'first'); environment.flush();
+    editor.setDraft('google_maps_embed_url', 'second'); environment.flush();
+    environment.requests[1].resolve({ ok: true, json: async () => ({ html: '<section>second</section>' }) });
+    await new Promise(setImmediate);
+    assert.equal(editor.locationHtml, '<section>second</section>');
+    environment.requests[0].resolve({ ok: true, json: async () => ({ html: '<section>first</section>' }) });
+    await new Promise(setImmediate);
+    assert.equal(editor.locationHtml, '<section>second</section>');
+    assert.equal(editor.saved.google_maps_embed_url, undefined);
+    assert.equal(environment.requests[0].options.method, 'POST');
+    assert.equal(environment.requests[0].options.headers['X-CSRF-TOKEN'], 'csrf');
+    editor.dispose();
+});
