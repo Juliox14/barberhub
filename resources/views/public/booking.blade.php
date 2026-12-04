@@ -1,24 +1,28 @@
 @php
 /** @var \App\Models\Service|null $service */
+$preview = $preview ?? false;
 @endphp
 
-<x-public-booking-layout :barbershop="$barbershop" :branding="$branding">
+<x-public-booking-layout :barbershop="$barbershop" :branding="$branding" :preview="$preview">
     <div class="bh-public-wizard" data-booking-wizard data-initial-step="{{ $errors->has('slot') || (old('name') && ! old('slot')) ? 4 : (old('slot') ? 3 : ($barberId === null ? 1 : ($service === null ? 2 : 3))) }}">
         <section class="bh-public-intro bh-public-intro--editorial" aria-labelledby="booking-heading">
             <div class="bh-public-intro__copy">
-                <p class="bh-public-intro__description">{{ $branding['description'] ?: $barbershop->name }}</p>
+                <p class="bh-public-intro__description" @if ($preview) data-branding-preview-description @endif>{{ $branding['description'] ?: $barbershop->name }}</p>
                 <h1 id="booking-heading">Tu próxima cita,<br><em>a tu manera.</em></h1>
                 <p class="bh-public-intro__note">Puedes reservar sin crear una cuenta.</p>
             </div>
             <div class="bh-public-intro__media">
                 @if ($barbershop->brand_cover_path)
-                <img src="{{ route('tenant.branding.asset', [$barbershop, 'cover']) }}" alt="" class="bh-public-cover">
+                    <img @if ($preview) data-branding-preview-cover @endif src="{{ route('tenant.branding.asset', [$barbershop, 'cover']) }}" alt="" class="bh-public-cover">
+                @elseif ($preview)
+                    <img data-branding-preview-cover alt="" class="bh-public-cover" hidden>
                 @endif
                 <div class="bh-public-intro__brand">
                     @if ($barbershop->brand_logo_path)
-                    <img src="{{ route('tenant.branding.asset', [$barbershop, 'logo']) }}" alt="{{ $barbershop->name }}" width="160" height="160">
+                        <img @if ($preview) data-branding-preview-logo @endif src="{{ route('tenant.branding.asset', [$barbershop, 'logo']) }}" alt="{{ $barbershop->name }}" width="160" height="160">
                     @else
-                    <strong>{{ $barbershop->name }}</strong>
+                        @if ($preview)<img data-branding-preview-logo alt="" width="160" height="160" hidden>@endif
+                        <strong @if ($preview) data-branding-preview-logo-fallback @endif>{{ $barbershop->name }}</strong>
                     @endif
                 </div>
             </div>
@@ -32,7 +36,7 @@
         @else
         @include('public.booking-progress', ['step' => $barberId === null ? 1 : ($service === null ? 2 : 3)])
         <div class="bh-public-columns bh-public-columns--editorial">
-            <form method="GET" action="{{ route('public.booking.create', $barbershop) }}" class="bh-public-form bh-public-flow" data-availability data-availability-url="{{ route('public.availability', $barbershop) }}" data-booking-url="{{ route('public.booking.create', $barbershop) }}">
+            <form method="GET" @unless ($preview) action="{{ route('public.booking.create', $barbershop) }}" data-availability data-availability-url="{{ route('public.availability', $barbershop) }}" data-booking-url="{{ route('public.booking.create', $barbershop) }}" @endunless class="bh-public-form bh-public-flow">
                 <section aria-labelledby="professional-heading" data-step-panel="1" tabindex="-1">
                     <header class="bh-public-section-heading"><span aria-hidden="true">01</span>
                         <h2 id="professional-heading">Elige un profesional</h2>
@@ -44,7 +48,7 @@
                         </select>
                     </label>
                 </section>
-                <section aria-labelledby="service-heading" data-step-panel="2" tabindex="-1" @if ($barberId===null) hidden @endif>
+                <section aria-labelledby="service-heading" data-step-panel="2" tabindex="-1" @if ($preview || $barberId===null) hidden @endif>
                     <header class="bh-public-section-heading"><span aria-hidden="true">02</span>
                         <h2 id="service-heading">Elige tu servicio</h2><small>Servicios disponibles</small>
                     </header>
@@ -65,7 +69,7 @@
                         <p data-service-status role="status" @if ($barberId !==null && $services->isNotEmpty()) hidden @endif>{{ $barberId !== null ? 'Este profesional aún no tiene servicios asignados.' : 'Selecciona un profesional para ver sus servicios.' }}</p>
                     </fieldset>
                 </section>
-                <section aria-labelledby="slot-heading" data-step-panel="3" tabindex="-1" @if ($barberId===null) hidden @endif>
+                <section aria-labelledby="slot-heading" data-step-panel="3" tabindex="-1" @if ($preview || $barberId===null) hidden @endif>
                     <header class="bh-public-section-heading"><span aria-hidden="true">03</span>
                         <h2 id="slot-heading">Encuentra tu horario</h2>
                         <p data-slot-status role="status" aria-live="polite" class="bh-public-slot-status">
@@ -107,7 +111,7 @@
                     </div>
                 </section>
             </form>
-            <aside id="booking-details" class="bh-public-panel bh-public-reservation" aria-labelledby="reservation-heading" data-step-panel="4" tabindex="-1">
+            <aside id="booking-details" class="bh-public-panel bh-public-reservation" aria-labelledby="reservation-heading" data-step-panel="4" tabindex="-1" @if ($preview) hidden @endif>
                 <header class="bh-public-reservation__heading">
                     <div><span>Paso 04</span>
                         <h2 id="reservation-heading">Tu reserva</h2>
@@ -126,9 +130,9 @@
                     </div>
                 </dl>
                 <p data-selected-slot class="sr-only" role="status" aria-live="polite">Selecciona un horario para ver tu elección.</p>
-                <form id="public-booking-form" method="POST" action="{{ route('public.booking.summary', $barbershop) }}" class="bh-public-form" data-public-booking
+                <form id="public-booking-form" method="POST" @unless ($preview) action="{{ route('public.booking.summary', $barbershop) }}" data-public-booking
                     data-email-verified="{{ $verifiedAccount ? 'true' : 'false' }}" data-availability-ready="{{ empty($slots) ? 'false' : 'true' }}"
-                    data-issue-url="{{ route('public.booking.email-code.store', $barbershop) }}" data-verify-url="{{ route('public.booking.email-code.verify', $barbershop) }}">
+                    data-issue-url="{{ route('public.booking.email-code.store', $barbershop) }}" data-verify-url="{{ route('public.booking.email-code.verify', $barbershop) }}" @endunless class="bh-public-form">
                     @csrf
                     <input type="hidden" name="service_id" value="{{ $service?->id }}">
                     <h3 class="sr-only">Tus datos</h3>
@@ -163,11 +167,15 @@
             <div class="bh-public-wizard-actions">
                 <button type="button" class="bh-public-button bh-public-button--secondary" data-wizard-back hidden>Volver</button>
                 <button type="button" class="bh-public-button" data-wizard-next hidden>Continuar</button>
-                <a href="#booking-details" class="bh-public-button" data-wizard-fallback>Continuar</a>
+                @if ($preview)
+                    <span class="bh-public-button" aria-disabled="true">Continuar</span>
+                @else
+                    <a href="#booking-details" class="bh-public-button" data-wizard-fallback>Continuar</a>
+                @endif
             </div>
         </nav>
         @endif
 
-        <x-barbershop-location :barbershop="$barbershop" />
+        <x-barbershop-location :barbershop="$barbershop" :preview="$preview" />
     </div>
 </x-public-booking-layout>

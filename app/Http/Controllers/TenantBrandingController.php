@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Barbershop;
 use App\Models\Membership;
 use App\Support\BarbershopLocation;
+use App\Support\BrandingBookingPreview;
 use App\Support\TenantBranding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,13 +17,14 @@ use Throwable;
 
 final class TenantBrandingController extends Controller
 {
-    public function edit(Request $request, Barbershop $barbershop): View
+    public function edit(Request $request, Barbershop $barbershop, BrandingBookingPreview $preview): View
     {
         $this->authorizeOwner($request, $barbershop);
 
         return view('tenant.branding-edit', [
             'barbershop' => $barbershop,
             'branding' => TenantBranding::resolve($barbershop),
+            'bookingPreview' => $preview->render($barbershop),
         ]);
     }
 

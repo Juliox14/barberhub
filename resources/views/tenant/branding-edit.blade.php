@@ -1,5 +1,6 @@
 <x-tenant-layout :barbershop="$barbershop" role-label="Propietario" active-page="branding" :can-manage-members="true">
     @php
+        $locationFields = ['country_code', 'region', 'city', 'street_address', 'latitude', 'longitude', 'google_maps_embed_url'];
         $initialBranding = [
             'primary' => $branding['primary'],
             'accent' => $branding['accent'],
@@ -11,18 +12,27 @@
             'logoUrl' => $barbershop->brand_logo_path ? route('tenant.branding.asset', [$barbershop, 'logo']) : null,
             'coverUrl' => $barbershop->brand_cover_path ? route('tenant.branding.asset', [$barbershop, 'cover']) : null,
         ];
+        foreach ($locationFields as $field) {
+            $initialBranding[$field] = $barbershop->{$field};
+        }
         $draftValues = [
             'primary' => old('brand_primary_color', $initialBranding['primary']),
             'accent' => old('brand_accent_color', $initialBranding['accent']),
             'description' => old('brand_description', $initialBranding['description']),
         ];
+        foreach ($locationFields as $field) {
+            $draftValues[$field] = old($field, $initialBranding[$field]);
+        }
         $encodeForAttribute = fn (array $value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
     @endphp
 
-    <div class="bh-branding-editor mx-auto max-w-7xl space-y-6">
-        <header>
-            <h1 class="text-2xl font-bold tracking-[-0.03em] text-barvelio-ivory sm:text-3xl">Identidad de {{ $barbershop->name }}</h1>
-            <p class="mt-1 max-w-2xl text-sm leading-6 text-barvelio-subtle">Configura los colores, imágenes y presentación de tu barbería.</p>
+    <div class="bh-branding-editor mx-auto max-w-[90rem] space-y-5">
+        <header class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-barvelio-gold">Experiencia de reserva</p>
+                <h1 class="mt-1 text-2xl font-bold tracking-[-0.03em] text-barvelio-ivory sm:text-3xl">Marca de {{ $barbershop->name }}</h1>
+                <p class="mt-1 max-w-2xl text-sm leading-6 text-barvelio-subtle">Edita el borrador y revisa cómo se verá en tu página pública antes de guardar.</p>
+            </div>
         </header>
 
         @if (session('status'))
@@ -34,21 +44,28 @@
             action="{{ route('tenant.branding.update', $barbershop) }}"
             enctype="multipart/form-data"
             class="bh-branding-editor__columns"
-            x-data="tenantBrandingEditor(JSON.parse($el.dataset.initial), JSON.parse($el.dataset.drafts))"
+            x-data="tenantBrandingEditor($el, JSON.parse($el.dataset.initial), JSON.parse($el.dataset.drafts))"
             data-initial="{{ $encodeForAttribute($initialBranding) }}"
             data-drafts="{{ $encodeForAttribute($draftValues) }}"
+            x-on:submit="allowSubmit = true"
         >
             @csrf
             @method('PUT')
 
-            <div class="space-y-5">
-                <section class="bh-branding-editor__panel space-y-5" aria-labelledby="branding-colors-heading">
-                    <div>
-                        <h2 id="branding-colors-heading" class="font-semibold text-barvelio-ivory">Colores de marca</h2>
-                        <p class="mt-1 text-sm leading-6 text-barvelio-muted">Elige dos colores. El texto sobre cada color se ajusta automáticamente para mantener el contraste.</p>
+            <div class="bh-branding-editor__savebar" x-show="dirty" x-cloak>
+                <p role="status" aria-live="polite"><strong>Cambios sin guardar</strong><span> La vista previa ya refleja tu borrador.</span></p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" x-on:click="discard()" class="bh-branding-editor__discard">Descartar</button>
+                    <button type="submit" class="bh-branding-editor__save">Guardar cambios</button>
+                </div>
+            </div>
+            <div class="bh-branding-editor__settings">
+                <section class="bh-branding-editor__section" aria-labelledby="branding-identity-heading">
+                    <div class="bh-branding-editor__section-heading">
+                        <div class="flex items-center gap-3"><img src="{{ asset('images/icons/brand-palette.png') }}" alt="" width="24" height="24" aria-hidden="true"><span><span class="bh-branding-editor__eyebrow">01 · Identidad visual</span><h2 id="branding-identity-heading">Colores que te representan</h2></span></div>
+                        <p>El contraste del texto se adapta automáticamente.</p>
                     </div>
-
-                    <div class="grid gap-5 sm:grid-cols-2">
+                    <div class="grid gap-4 sm:grid-cols-2">
                         @foreach ([
                             'primary' => ['Color principal', 'brand_primary_color'],
                             'accent' => ['Color de acento', 'brand_accent_color'],
@@ -56,103 +73,84 @@
                             <div class="min-w-0">
                                 <label for="{{ $field }}" class="mb-2 block text-sm font-semibold text-barvelio-muted">{{ $label }}</label>
                                 <div class="flex min-w-0 items-center gap-3">
-                                    <input type="color" :value="values.{{ $color }}" x-on:input="setColor('{{ $color }}', $event.target.value)" aria-label="Selector de {{ mb_strtolower($label) }}" class="h-11 w-14 shrink-0 cursor-pointer rounded-lg border border-barvelio-border bg-barvelio-surface-muted p-1">
-                                    <input
-                                        id="{{ $field }}"
-                                        name="{{ $field }}"
-                                        type="text"
-                                        inputmode="text"
-                                        pattern="#[A-Fa-f0-9]{6}"
-                                        maxlength="7"
-                                        required
-                                        x-ref="{{ $color }}"
-                                        x-model="colorDrafts.{{ $color }}"
-                                        x-on:input="setColor('{{ $color }}', $event.target.value)"
-                                        value="{{ $draftValues[$color] }}"
-                                        class="block min-h-11 min-w-0 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold"
-                                        aria-describedby="{{ $field }}-help @error($field){{ $field }}-error @enderror"
-                                    >
+                                    <input type="color" :value="values.{{ $color }}" x-on:input="setColor('{{ $color }}', $event.target.value)" aria-label="Selector de {{ mb_strtolower($label) }}" class="h-12 w-14 shrink-0 cursor-pointer rounded-lg border border-barvelio-border bg-barvelio-surface-muted p-1">
+                                    <input id="{{ $field }}" name="{{ $field }}" type="text" inputmode="text" pattern="#[A-Fa-f0-9]{6}" maxlength="7" required x-ref="{{ $color }}" x-model="colorDrafts.{{ $color }}" x-on:input="setColor('{{ $color }}', $event.target.value)" value="{{ $draftValues[$color] }}" class="block min-h-12 min-w-0 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold" aria-describedby="{{ $field }}-help @error($field){{ $field }}-error @enderror">
                                 </div>
                                 <p id="{{ $field }}-help" class="mt-1 text-xs text-barvelio-subtle">Formato hexadecimal #RRGGBB</p>
                                 @error($field)<p id="{{ $field }}-error" class="mt-1 text-sm text-rose-300">{{ $message }}</p>@enderror
                             </div>
                         @endforeach
                     </div>
-
-                    <div class="rounded-lg border border-barvelio-border bg-barvelio-surface-muted p-4">
-                        <p class="text-sm font-semibold text-barvelio-ivory">Restablecer colores</p>
-                        <p class="mt-1 text-sm leading-6 text-barvelio-muted">Aplica #496C35 y #B8885A al borrador. No elimina imágenes ni guarda cambios hasta que pulses Guardar identidad.</p>
-                        <button type="button" x-on:click="resetColors()" class="mt-3 inline-flex min-h-10 items-center rounded-lg border border-barvelio-border px-3 py-2 text-sm font-semibold text-barvelio-ivory hover:bg-barvelio-surface-muted">Restablecer colores</button>
-                    </div>
+                    <button type="button" x-on:click="resetColors()" class="mt-4 inline-flex min-h-10 items-center rounded-lg border border-barvelio-border px-3 py-2 text-sm font-semibold text-barvelio-ivory hover:bg-barvelio-surface-muted">Restablecer colores predeterminados</button>
                 </section>
 
-                <section class="bh-branding-editor__panel space-y-5" aria-labelledby="branding-presentation-heading">
-                    <div>
-                        <h2 id="branding-presentation-heading" class="font-semibold text-barvelio-ivory">Presentación</h2>
-                        <p class="mt-1 text-sm leading-6 text-barvelio-muted">Describe brevemente tu barbería. Máximo 1000 caracteres.</p>
-                    </div>
-                    <div>
-                        <label for="brand_description" class="mb-2 block text-sm font-semibold text-barvelio-muted">Descripción</label>
-                        <textarea id="brand_description" name="brand_description" rows="5" maxlength="1000" x-ref="description" x-model="values.description" class="block w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">{{ $draftValues['description'] }}</textarea>
-                        @error('brand_description')<p class="mt-1 text-sm text-rose-300">{{ $message }}</p>@enderror
-                    </div>
-                </section>
-
-                <section class="bh-branding-editor__panel space-y-5" aria-labelledby="barbershop-location-heading">
-                    <h2 id="barbershop-location-heading" class="font-semibold text-barvelio-ivory">Ubicación</h2>
-                    <x-barbershop-location-fields :barbershop="$barbershop" />
-                </section>
-
-                <section class="bh-branding-editor__panel space-y-5" aria-labelledby="branding-assets-heading">
-                    <div>
-                        <h2 id="branding-assets-heading" class="font-semibold text-barvelio-ivory">Imágenes</h2>
-                        <p class="mt-1 text-sm leading-6 text-barvelio-muted">PNG, JPEG o WebP. Logo: máximo 2 MB. Portada: máximo 5 MB. Dimensiones máximas: 4096 × 4096 px. Las selecciones se previsualizan antes de guardar.</p>
-                    </div>
-                    <div class="grid min-w-0 gap-5 sm:grid-cols-2">
+                <details class="bh-branding-editor__section">
+                    <summary><span><span class="bh-branding-editor__eyebrow">02 · Imágenes</span><strong>Logo y portada</strong></span><span class="bh-branding-editor__summary-hint">PNG, JPEG o WebP</span></summary>
+                    <p class="mb-4 text-sm leading-6 text-barvelio-muted">El logo admite hasta 2 MB y la portada hasta 5 MB (máximo 4096 × 4096 px). Las imágenes se conservan si no eliges un reemplazo.</p>
+                    <div class="grid min-w-0 gap-4 sm:grid-cols-2">
                         @foreach ([
-                            'logo' => ['Logo', $barbershop->brand_logo_path],
-                            'cover' => ['Portada', $barbershop->brand_cover_path],
-                        ] as $field => [$label, $path])
-                            <div class="min-w-0">
-                                <label for="{{ $field }}" class="mb-2 block text-sm font-semibold text-barvelio-muted">{{ $label }}</label>
-                                <input id="{{ $field }}" name="{{ $field }}" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" x-ref="{{ $field }}" x-on:change="selectFile('{{ $field }}', $event.target.files[0])" class="block min-h-11 w-full min-w-0 text-sm text-barvelio-muted file:mr-3 file:max-w-[calc(100%-1rem)] file:rounded-md file:border-0 file:bg-barvelio-surface-muted file:px-3 file:py-2 file:font-semibold file:text-barvelio-ivory">
-                                @if ($path)
-                                    <p class="mt-2 text-xs text-barvelio-subtle">Se conserva la imagen actual si no eliges un reemplazo.</p>
-                                @endif
-                                @error($field)<p class="mt-1 text-sm text-rose-300">{{ $message }}</p>@enderror
-                            </div>
+                            'logo' => ['Logo', $barbershop->brand_logo_path, '2 MB'],
+                            'cover' => ['Portada', $barbershop->brand_cover_path, '5 MB'],
+                        ] as $field => [$label, $path, $limit])
+                            <label for="{{ $field }}" class="bh-branding-editor__upload">
+                                <span class="bh-branding-editor__upload-icon" aria-hidden="true"><img src="{{ asset('images/icons/brand-editor-download.png') }}" alt="" width="24" height="24"></span>
+                                <span class="font-semibold text-barvelio-ivory">{{ $label }}</span>
+                                <span class="text-xs text-barvelio-subtle">{{ $limit }} · máximo 4096 × 4096 px</span>
+                                <input id="{{ $field }}" name="{{ $field }}" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" x-ref="{{ $field }}" x-on:change="selectFile('{{ $field }}', $event.target.files[0])" class="mt-2 block min-h-11 w-full min-w-0 text-sm text-barvelio-muted file:mr-3 file:max-w-[calc(100%-1rem)] file:rounded-md file:border-0 file:bg-barvelio-surface-muted file:px-3 file:py-2 file:font-semibold file:text-barvelio-ivory">
+                                @if ($path)<span class="text-xs text-barvelio-subtle">Imagen actual guardada</span>@endif
+                                @error($field)<span class="text-sm text-rose-300">{{ $message }}</span>@enderror
+                            </label>
                         @endforeach
                     </div>
-                </section>
+                </details>
+
+                <details class="bh-branding-editor__section" @if ($errors->has('brand_description')) open @endif>
+                    <summary><span><span class="bh-branding-editor__eyebrow">03 · Presentación</span><strong>Cuéntales quién eres</strong></span><span class="bh-branding-editor__summary-hint">Hasta 1000 caracteres</span></summary>
+                    <label for="brand_description" class="mb-2 mt-4 block text-sm font-semibold text-barvelio-muted">Descripción breve</label>
+                    <textarea id="brand_description" name="brand_description" rows="3" maxlength="1000" x-ref="description" x-on:input="setPresentation($event.target.value)" class="block w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">{{ $draftValues['description'] }}</textarea>
+                    @error('brand_description')<p class="mt-1 text-sm text-rose-300">{{ $message }}</p>@enderror
+                </details>
+
+                <details class="bh-branding-editor__section" @if ($errors->hasAny(['country_code', 'region', 'city', 'street_address', 'latitude', 'longitude', 'google_maps_embed_url'])) open @endif>
+                    <summary><span class="bh-branding-editor__summary-label"><img src="{{ asset('images/icons/brand-editor-location.png') }}" alt="" width="24" height="24"><span><span class="bh-branding-editor__eyebrow">04 · Ubicación</span><strong>Cómo encontrarte</strong></span></span><span class="bh-branding-editor__summary-hint">Opcional</span></summary>
+                    <div class="mt-4">
+                        <x-barbershop-location-fields :barbershop="$barbershop" :branding-editor="true" />
+                    </div>
+                </details>
 
                 @if ($errors->any())
-                    <div role="alert" aria-live="assertive" class="rounded-lg border border-rose-900 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">
-                        Revisa los campos marcados antes de guardar. Tus cambios no se aplicaron.
-                    </div>
+                    <div role="alert" aria-live="assertive" class="rounded-lg border border-rose-900 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">Revisa los campos marcados antes de guardar. Tus cambios no se aplicaron.</div>
                 @endif
-
-                <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <button type="button" x-on:click="discard()" class="inline-flex min-h-11 items-center justify-center rounded-lg border border-barvelio-border px-5 py-2.5 text-sm font-semibold text-barvelio-ivory hover:bg-barvelio-surface-muted">Descartar cambios</button>
-                    <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-barvelio-gold px-5 py-2.5 text-sm font-semibold text-barvelio-dark hover:bg-barvelio-gold-soft">Guardar identidad</button>
-                </div>
-                <p class="text-xs leading-5 text-barvelio-subtle">Descartar restaura los últimos valores guardados y limpia archivos seleccionados. Los cambios se guardan únicamente al enviar este formulario.</p>
             </div>
 
-            <aside class="bh-branding-editor__panel min-w-0 space-y-4 xl:sticky xl:top-24" aria-labelledby="branding-preview-heading">
-                <div>
-                    <h2 id="branding-preview-heading" class="font-semibold text-barvelio-ivory">Vista previa para clientes</h2>
-                    <p class="mt-1 text-sm leading-6 text-barvelio-muted">Una superficie clara que muestra cómo se aplicará la identidad de tu negocio.</p>
-                </div>
+            <aside class="bh-branding-editor__preview" aria-labelledby="branding-preview-heading">
+                <header class="bh-branding-editor__preview-heading">
+                    <div><span class="bh-branding-editor__eyebrow">Vista previa en vivo</span><h2 id="branding-preview-heading">Tu página de reservas</h2></div>
+                    <button type="button" class="bh-branding-preview__control" x-ref="expandButton" x-on:click="openPreview($refs.expandedPreview)" aria-haspopup="dialog" aria-label="Ampliar vista previa"><img src="{{ asset('images/icons/brand-editor-fullscreen.png') }}" alt="" width="18" height="18"><span>Ampliar</span></button>
+                </header>
+                <p class="mb-3 text-sm leading-6 text-barvelio-muted">La página real con tus cambios sin guardar. Elige un tamaño para revisar cómo responde.</p>
                 <div class="bh-branding-preview__controls" role="group" aria-label="Tamaño de vista previa">
-                    <button type="button" class="bh-branding-preview__control" x-on:click="setPreviewMode('mobile')" :aria-pressed="previewMode === 'mobile'">Vista móvil</button>
-                    <button type="button" class="bh-branding-preview__control" x-on:click="setPreviewMode('desktop')" :aria-pressed="previewMode === 'desktop'">Vista de escritorio</button>
+                    <button type="button" class="bh-branding-preview__control" x-on:click="setPreviewMode('desktop')" :aria-pressed="previewMode === 'desktop'"><img src="{{ asset('images/icons/brand-editor-monitor.png') }}" alt="" width="18" height="18"><span>Escritorio</span></button>
+                    <button type="button" class="bh-branding-preview__control" x-on:click="setPreviewMode('mobile')" :aria-pressed="previewMode === 'mobile'"><img src="{{ asset('images/icons/brand-editor-phone.png') }}" alt="" width="18" height="18"><span>Móvil</span></button>
                 </div>
-                <div class="bh-branding-preview__viewport" style="background-color: {{ $branding['surface'] }}; color: #1F2937" :style="{ maxWidth: previewWidth }">
-                    <x-customer-brand :barbershop="$barbershop" :branding="$branding" preview="true" />
+                <div class="bh-branding-preview__stage" :class="`bh-branding-preview__stage--${previewMode}`">
+                    <iframe data-booking-preview title="Vista previa de la página pública de reservas" sandbox="allow-same-origin" srcdoc="{{ $bookingPreview }}" x-on:load="syncPreview()"></iframe>
                 </div>
-                <p class="text-xs leading-5 text-barvelio-subtle">La vista previa no es todavía una página pública activa. Los controles de ejemplo no permiten reservar ni navegan a servicios.</p>
-                <p x-show="statusMessage" x-cloak x-bind:role="statusType" aria-live="polite" x-text="statusMessage" class="rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2 text-sm text-barvelio-muted"></p>
+                <p class="mt-3 text-xs leading-5 text-barvelio-subtle">Vista segura: no ejecuta reservas, verificaciones ni solicitudes de disponibilidad.</p>
+                <p x-effect="syncPreview()" x-show="statusMessage" x-cloak x-bind:role="statusType" aria-live="polite" x-text="statusMessage" class="mt-3 rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2 text-sm text-barvelio-muted"></p>
+
+                <dialog x-ref="expandedPreview" class="bh-branding-preview__dialog" aria-labelledby="expanded-preview-heading" x-on:click.self="closePreview($refs.expandedPreview)" x-on:close="returnPreviewFocus()">
+                    <div class="bh-branding-preview__dialog-header">
+                        <h2 id="expanded-preview-heading" class="font-semibold text-barvelio-ivory">Vista previa ampliada</h2>
+                        <button type="button" class="bh-branding-preview__control" x-on:click="closePreview($refs.expandedPreview)" aria-label="Cerrar vista previa">Cerrar</button>
+                    </div>
+                    <div class="bh-branding-preview__stage bh-branding-preview__stage--expanded" :class="`bh-branding-preview__stage--${previewMode}`">
+                        <iframe data-booking-preview title="Vista previa ampliada de la página pública de reservas" sandbox="allow-same-origin" srcdoc="{{ $bookingPreview }}" x-on:load="syncPreview()"></iframe>
+                    </div>
+                </dialog>
             </aside>
+
+            <noscript><div class="bh-branding-editor__savebar"><p><strong>Guarda tus cambios</strong></p><button type="submit" class="bh-branding-editor__save">Guardar cambios</button></div></noscript>
         </form>
     </div>
 </x-tenant-layout>

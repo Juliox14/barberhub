@@ -69,9 +69,9 @@ test('Alpine-reactive viewport snapshots update when preview mode changes', () =
     state.setPreviewMode('mobile');
 
     assert.ok(snapshots.length >= 2);
-    assert.equal(snapshots.at(-1), '375px');
+    assert.equal(snapshots.at(-1), '390px');
     state.setPreviewMode('desktop');
-    assert.equal(snapshots.at(-1), '100%');
+    assert.equal(snapshots.at(-1), '1280px');
     stop();
 });
 
@@ -176,10 +176,10 @@ test('preview viewport switches between bounded mobile and desktop widths', () =
     const { editor } = createEditor();
     editor.setPreviewMode('mobile');
     assert.equal(editor.previewMode, 'mobile');
-    assert.equal(editor.previewWidth, '375px');
+    assert.equal(editor.previewWidth, '390px');
     editor.setPreviewMode('desktop');
     assert.equal(editor.previewMode, 'desktop');
-    assert.equal(editor.previewWidth, '100%');
+    assert.equal(editor.previewWidth, '1280px');
 });
 
 test('file previews use object URLs and discard revokes URLs and restores saved identity', () => {
@@ -208,6 +208,35 @@ test('replacing and disposing file previews clean up every object URL', () => {
     editor.selectFile('logo', { name: 'segundo.png' });
     editor.dispose();
     assert.equal(revoked.join(','), created.join(','));
+});
+
+test('dirty state includes location and presentation drafts and clears after reverting them', () => {
+    const { editor } = createEditor();
+    editor.values.city = 'Centro';
+    assert.equal(editor.dirty, true);
+
+    editor.values.city = editor.saved.city;
+    assert.equal(editor.dirty, false);
+
+    editor.setPresentation('Otra descripción');
+    assert.equal(editor.dirty, true);
+    editor.setPresentation(editor.saved.description);
+    assert.equal(editor.dirty, false);
+});
+
+test('validation-returned location and presentation drafts begin dirty and discard to saved values', () => {
+    const { editor } = createEditor({
+        initial: { ...defaults, city: 'Centro', street_address: 'Calle 1' },
+        drafts: { city: 'Norte', street_address: 'Calle 2', description: 'Borrador' },
+    });
+
+    assert.equal(editor.dirty, true);
+    assert.equal(editor.values.city, 'Norte');
+    editor.discard();
+    assert.equal(editor.dirty, false);
+    assert.equal(editor.values.city, 'Centro');
+    assert.equal(editor.values.street_address, 'Calle 1');
+    assert.equal(editor.values.description, defaults.description);
 });
 
 test('resetting colors changes only the draft and never sends a network request', () => {

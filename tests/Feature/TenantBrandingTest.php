@@ -26,7 +26,7 @@ class TenantBrandingTest extends TestCase
             ->assertOk()
             ->assertSee('#496C35')
             ->assertSee('#B8885A')
-            ->assertSee('background-color: #F8F7F4; color: #1F2937', false);
+            ->assertSee('--bh-brand-surface: #F8F7F4', false);
 
         $this->actingAs($owner)
             ->put(route('tenant.branding.update', $barbershop, false), [

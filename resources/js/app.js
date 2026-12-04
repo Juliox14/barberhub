@@ -22,7 +22,7 @@ Alpine.data('operationalAgenda', createAgenda);
 Alpine.data('dashboardRefresh', root => createDashboardRefresh({ root, document, window }));
 Alpine.data('serviceCatalog', root => createServiceCatalog({ root, document, window }));
 Alpine.data('platformSidebar', createPlatformSidebar);
-Alpine.data('tenantBrandingEditor', (initial, drafts) => createTenantBrandingEditor({ initial, drafts }));
+Alpine.data('tenantBrandingEditor', (root, initial, drafts) => createTenantBrandingEditor({ root, initial, drafts }));
 Alpine.start();
 initializePasswordFeedback(document);
 initializeRecaptchaModal(document, window);

@@ -220,6 +220,51 @@
         "file": "public/images/icons/services/trash.png",
         "source": "https://icons8.com/icon/1942/trash",
         "license": "free-png-with-attribution"
+      },
+      "branding-upload": {
+        "id": "366",
+        "commonName": "download",
+        "file": "public/images/icons/brand-editor-download.png",
+        "source": "https://icons8.com/icon/366/download",
+        "download": "https://img.icons8.com/?id=366&format=png&size=24",
+        "size": 24,
+        "license": "free-png-with-attribution"
+      },
+      "branding-fullscreen": {
+        "id": "38033",
+        "commonName": "full-screen",
+        "file": "public/images/icons/brand-editor-fullscreen.png",
+        "source": "https://icons8.com/icon/38033/full-screen",
+        "download": "https://img.icons8.com/?id=38033&format=png&size=24",
+        "size": 24,
+        "license": "free-png-with-attribution"
+      },
+      "branding-phone": {
+        "id": "11409",
+        "commonName": "smartphone",
+        "file": "public/images/icons/brand-editor-phone.png",
+        "source": "https://icons8.com/icon/11409/smartphone",
+        "download": "https://img.icons8.com/?id=11409&format=png&size=24",
+        "size": 24,
+        "license": "free-png-with-attribution"
+      },
+      "branding-monitor": {
+        "id": "39210",
+        "commonName": "monitor",
+        "file": "public/images/icons/brand-editor-monitor.png",
+        "source": "https://icons8.com/icon/39210/monitor",
+        "download": "https://img.icons8.com/?id=39210&format=png&size=24",
+        "size": 24,
+        "license": "free-png-with-attribution"
+      },
+      "branding-location": {
+        "id": "41445",
+        "commonName": "map-pin",
+        "file": "public/images/icons/brand-editor-location.png",
+        "source": "https://icons8.com/icon/41445/map-pin",
+        "download": "https://img.icons8.com/?id=41445&format=png&size=24",
+        "size": 24,
+        "license": "free-png-with-attribution"
       }
     },
     "rendering": "local-alpha-mask-currentColor",

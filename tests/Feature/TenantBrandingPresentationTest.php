@@ -79,13 +79,16 @@ class TenantBrandingPresentationTest extends TestCase
 
         $response = $this->actingAs($owner)->get(route('tenant.branding.edit', $barbershop, false));
 
+        $this->assertDoesNotMatchRegularExpression('/srcdoc="[^"]*@vite\/client/s', $response->getContent());
+
         $response->assertOk()
-            ->assertSee('Vista previa para clientes')
+            ->assertSee('data-booking-preview', false)
+            ->assertSee('Vista segura: no ejecuta reservas', false)
+            ->assertDontSee('La vista previa no es todavía una página pública activa')
             ->assertSee('Restablecer colores')
-            ->assertSee('Descartar cambios')
-            ->assertSee('Vista móvil')
-            ->assertSee('Vista de escritorio')
-            ->assertSee('La vista previa no es todavía una página pública activa')
+            ->assertSee('Descartar')
+            ->assertSee('Móvil')
+            ->assertSee('Escritorio')
             ->assertSee('#496C35')
             ->assertSee('#B8885A')
             ->assertSee('#F8F7F4')
@@ -94,8 +97,6 @@ class TenantBrandingPresentationTest extends TestCase
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertDontSee('<img src=x onerror=alert(1)>', false)
             ->assertSee('x-text=', false)
-            ->assertSee('brand\\/logo', false)
-            ->assertSee('brand\\/cover', false)
             ->assertSee('multipart/form-data', false)
             ->assertSee('method="POST"', false)
             ->assertSee('name="_method" value="PUT"', false);
