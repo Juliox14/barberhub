@@ -68,21 +68,35 @@ test('catalog search, filters, service forms and empty results work together', a
     await expect(page.locator('[data-service-row]').filter({ hasText: 'Corte premium actualizado' })).toContainText('$32.00');
     await noOverflow(page);
     await page.screenshot({ path: testInfo.outputPath('services-catalog.png'), fullPage: true });
+    await expect(page.getByRole('button', { name: 'Aplicar filtros' })).toHaveCount(0);
+    await page.evaluate(() => { window.servicesDocumentMarker = 'same-document'; });
     await page.getByRole('search', { name: 'Filtrar servicios' }).getByLabel('Buscar servicios', { exact: true }).fill('premium');
+    await expect(page.locator('[data-service-row]')).toHaveCount(1);
+    await expect(page.getByLabel('Buscar servicios', { exact: true })).toBeFocused();
+    if (!testInfo.project.name.includes('mobile')) {
+        await page.locator('thead').getByRole('link', { name: 'Precio' }).click();
+        await expect(page.locator('[data-service-sort][aria-sort]')).toContainText('Precio');
+        await expect(page).toHaveURL(/sort=price/);
+        await expect(page.getByLabel('Buscar servicios', { exact: true })).toHaveValue('premium');
+    }
     await page.getByRole('search', { name: 'Filtrar servicios' }).getByLabel('Categoría', { exact: true }).selectOption({ label: 'Cortes' });
     await page.getByRole('search', { name: 'Filtrar servicios' }).getByLabel('Estado', { exact: true }).selectOption('active');
-    await page.getByRole('button', { name: 'Aplicar filtros' }).click();
     await expect(page.locator('[data-service-row]')).toHaveCount(1);
     await expect(page.locator('[data-service-row]')).toContainText('Corte premium actualizado');
     await page.getByRole('search', { name: 'Filtrar servicios' }).getByLabel('Buscar servicios', { exact: true }).fill('inexistente');
-    await page.getByRole('button', { name: 'Aplicar filtros' }).click();
     await expect(page.getByRole('heading', { name: 'No encontramos servicios' })).toBeVisible();
-    await page.getByRole('link', { name: 'Limpiar filtros', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).first().click();
     await expect(page.locator('[data-service-row]')).toHaveCount(3);
     await page.getByRole('search', { name: 'Filtrar servicios' }).getByLabel('Estado', { exact: true }).selectOption('inactive');
-    await page.getByRole('button', { name: 'Aplicar filtros' }).click();
     await expect(page.locator('[data-service-row]')).toHaveCount(1);
     await expect(page.locator('[data-service-row]')).toContainText('Barba pausada');
+    await expect(page).toHaveURL(/status=inactive/);
+    expect(await page.evaluate(() => window.servicesDocumentMarker)).toBe('same-document');
+    await page.locator('[data-service-row]').getByRole('button', { name: 'Editar Barba pausada' }).click();
+    await expect(page.getByRole('dialog', { name: 'Editar servicio', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await openCategories(page);
+    await expect(page.getByRole('dialog', { name: 'Administrar categorías', exact: true })).toBeVisible();
 });
 
 test('categories rename, reorder and confirm deletion without deleting services', async ({ page }, testInfo) => {
@@ -150,4 +164,38 @@ test('validation retains input and reopens the correct panel', async ({ page }, 
     await expect(drawer.getByLabel('Nueva categoría')).toHaveValue('Cortes');
     await expect(drawer.getByText('No se guardó la categoría.', { exact: false })).toBeVisible();
     await expect(drawer.locator('[data-category-row]')).toHaveCount(1);
+});
+
+
+test('failed live filtering retains the catalog and retries without navigating', async ({ page }, testInfo) => {
+    const originalCount = await page.locator('[data-service-row]').count();
+    await page.evaluate(() => { window.servicesDocumentMarker = 'same-document'; });
+    let releaseFailure;
+    const failure = new Promise(resolve => { releaseFailure = resolve; });
+    let requested;
+    const requestStarted = new Promise(resolve => { requested = resolve; });
+    let fail = true;
+    await page.route('**/barbershops/weekly-browser-test/services?**', async route => {
+        if (!route.request().isNavigationRequest() && fail) {
+            fail = false;
+            requested();
+            await failure;
+            await route.fulfill({ status: 503, contentType: 'text/html', body: 'Unavailable' });
+        } else await route.continue();
+    });
+    await page.getByLabel('Buscar servicios', { exact: true }).fill('sin coincidencias');
+    await requestStarted;
+    await expect(page.locator('[data-service-results]')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.getByText('Actualizando servicios… Se muestran los resultados anteriores.')).toBeVisible();
+    await expect(page.locator('[data-service-row]')).toHaveCount(originalCount);
+    releaseFailure();
+    await expect(page.getByText('No se pudo actualizar el catálogo. Se conservan los resultados anteriores.')).toBeVisible();
+    await expect(page.locator('[data-service-row]')).toHaveCount(originalCount);
+    await expect(page).toHaveURL(new RegExp('/services$'));
+    await page.getByRole('button', { name: 'Reintentar', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'No encontramos servicios' })).toBeVisible();
+    await expect(page).toHaveURL(/search=sin/);
+    expect(await page.evaluate(() => window.servicesDocumentMarker)).toBe('same-document');
+    await noOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('services-live-empty.png'), fullPage: true });
 });
