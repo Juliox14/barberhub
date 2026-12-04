@@ -14,8 +14,8 @@ S4. «No quiero que haya botón para aplicar filtros, si se seleccionan se aplic
 - T2 [S2, S3] done | inline | Category drawer, contextual validation, compact accessible reorder and delete confirmation, Icons8 local masks | commit: 83c3aae
 - T3 [S1-S3] done | inline + independent verify | Isolated desktop/mobile browser workflows and screenshots, suite/build, security regression verification | commit: 83c3aae
 
-- T4 [S1, S3, S4] done | inline | Alpine live search/filter/sort, cancellation and scoped partial replacement; regression tests | commit: pending
-- T5 [S3, S4] done | inline + independent verify | Browser no-navigation/focus/error/race checks, suites, responsive inspection and independent risk verification | commit: pending
+- T4 [S1, S3, S4] done | inline | Alpine live search/filter/sort, cancellation and scoped partial replacement; regression tests | commit: e545840
+- T5 [S3, S4] done | inline + independent verify | Browser no-navigation/focus/error/race checks, suites, responsive inspection and independent risk verification | commit: e545840
 
 ## Log
 L1. Original request:
@@ -69,3 +69,5 @@ L15. Verification evidence: build passed; first complete browser run 8/8 passed 
 L16. Independent verifier mx8ctt62-5-x7h1 / mx8cvqw2-6-og53: S1/S3/S4 pass at source/focused-test level, no concrete blockers; independent JS 10/10 and HTTP 29/29 (251 assertions). Browser coverage is parent-observed. RDD confirmed off (global and clone-local). Browser sort extension initially failed because its new assertion preceded filling search (expected premium, actual empty); moved the sort block after actual typing without weakening any assertion; final full browser rerun is active. Desktop screenshot inspected: no Apply button and preserved dashboard/catalog layout.
 
 L17. Final verification: node tests/Browser/run.mjs services.spec.js exited 0, 8/8 desktop/mobile scenarios passed including async Precio sorting, no-navigation document marker, search focus, immediate status filter, filtered edit-panel reopen, category drawer, CRUD/validation, loading/errors/retry, and no horizontal overflow or pageerrors. Desktop/mobile catalog screenshots inspected. Focused JS 11/11; build, Pint and git diff --check passed. One pre-existing broad JS CSS assertion remains outside scope; one PHP skip requires PostgreSQL. T4/T5 complete. No dependency, controller, route, authorization, CSRF or tenant query changes. Risk: item 4 (racing requests) and item 2 (response origin/path/tenant validation); covered by focused regression tests plus independent verifier. No push or PR authorized.
+
+L18. Follow-up implementation and regression coverage committed locally as e545840 (feat(services): filter catalog live with Alpine), 364 authored diff lines. T4/T5 commit evidence recorded; feature branch remains feat/services-ui-redesign. Unrelated pre-existing untracked files preserved. No publishing performed.
