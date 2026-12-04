@@ -1,6 +1,6 @@
 # Services UI redesign
 Catalog-first management using the current Barvel dashboard identity.
-Delivery: ask-on-risk; forecast ~850 authored diff lines; local slices: catalog and categories, then browser validation. No publishing authorized.
+Delivery: ask-on-risk; forecast ~850 authored diff lines. Final source/test slice: 83c3aae (743 authored diff lines); a follow-up records closure evidence only. No publishing authorized.
 
 ## Specs
 S1. «Rediseña y mejora la UI/UX de la página de Servicios de Barvel, manteniendo la identidad visual y los patrones de diseño establecidos en los nuevos dashboards.» «Convierte el catálogo de servicios en el elemento principal de la página.» «Incorpora búsqueda de servicios y filtros por categoría y estado.» «Refina la tabla del catálogo, su jerarquía tipográfica, espaciado, estados y acciones.» «Sustituye los botones repetitivos por acciones compactas o menús contextuales cuando sea conveniente.» «Mejora los formularios de creación y edición de servicios.»
@@ -8,9 +8,9 @@ S2. «Mueve la administración de categorías a un drawer o modal.» «Simplific
 S3. «Mejora los estados vacíos, loading, feedback, confirmaciones y experiencia responsive.» «Mantén la coherencia visual con el resto de Barvel.» «Conserva la lógica de negocio, permisos, aislamiento multi-tenant y funcionalidades existentes.» «Implementa los cambios y valida visual y funcionalmente el resultado.»
 
 ## Tasks
-- T1 [S1, S3] done | inline | Catalog filters, semantic responsive table and shared service form; HTTP RED/GREEN | commit: pending
-- T2 [S2, S3] done | inline | Category drawer, contextual validation, compact accessible reorder and delete confirmation, Icons8 local masks | commit: pending
-- T3 [S1-S3] done | inline + independent verify | Isolated desktop/mobile browser workflows and screenshots, suite/build, security regression verification | commit: pending
+- T1 [S1, S3] done | inline | Catalog filters, semantic responsive table and shared service form; HTTP RED/GREEN | commit: 83c3aae
+- T2 [S2, S3] done | inline | Category drawer, contextual validation, compact accessible reorder and delete confirmation, Icons8 local masks | commit: 83c3aae
+- T3 [S1-S3] done | inline + independent verify | Isolated desktop/mobile browser workflows and screenshots, suite/build, security regression verification | commit: 83c3aae
 
 ## Log
 L1. Original request:
@@ -50,3 +50,5 @@ L6. Category browser regression GREEN in both viewports (2/2, 13.2s): stable DOM
 L7. Final combined browser run PASS: all 6 desktop/mobile tests, 35.8s, zero page errors. Screenshots inspected in the second/final visual batch: desktop/mobile catalog, mobile category drawer and inline validation. No horizontal overflow; compact mobile filter row/category actions; contextual feedback no longer overlays headings. Pint and git diff --check PASS. Independent verifier task mx8c54bo-3-4wnr is reviewing tenant isolation, contracts and S1-S3; no code changes pending. Snapshot evidence: test-results/services-*/services-*.png. Source unit is coherent (~589 authored diff lines including HTTP tests), intentionally kept together because the catalog references both extracted panel partials; separate browser-validation slice ~153 lines. No push or PR authorized.
 
 L8. Independent verification PASS S1-S3, no blockers. Independently executed focused 29-test/251-assertion suite and diff whitespace checks; browser/full-suite evidence supplied by parent, not independently rerun. Parent repeated the focused 29-test command after verification: PASS. Final commit grouping corrected to keep browser/HTTP tests with their implemented behavior in one cohesive service-page work unit (~742 authored source/test diff lines; tracking excluded), followed only by a tracking-evidence closure commit. This avoids an artificial behavior/test split. Risk: item 2 (tenant boundaries); item 3 (shared layout optional feedback slot, default preserved). RDD off. No pending source changes or functional checks; pgsql-only concurrency integration remains explicitly skipped.
+
+L9. Delivered locally in 83c3aae (feat(services): prioritize catalog and streamline category management), holding T1-T3 source and tests together. Source/test unit: 563 additions + 180 deletions = 743 authored diff lines (tracking and PNGs excluded). Closure follow-up updates this record only. All originally untracked user files remain untouched. Screenshot artifacts are under test-results/ and are not committed. No dependency, schema, route, authorization or business-validation changes; no push/PR.
