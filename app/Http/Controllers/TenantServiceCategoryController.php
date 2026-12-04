@@ -139,6 +139,11 @@ final class TenantServiceCategoryController extends Controller
     {
         $redirect = redirect()->route('tenant.services.index', $barbershop);
 
+        $formContext = request('form_context');
+        if (is_string($formContext) && str_starts_with($formContext, 'category-')) {
+            $redirect->with('categories_open', true);
+        }
+
         return $status === null ? $redirect : $redirect->with('status', $status);
     }
 }

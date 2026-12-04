@@ -3,6 +3,10 @@
 return [
     'pack' => 'ios7',
     'icons' => [
+        'search' => 'images/icons/services/search.png',
+        'edit' => 'images/icons/services/edit.png',
+        'categories' => 'images/icons/services/categories.png',
+        'trash' => 'images/icons/services/trash.png',
         'calendar' => 'images/icons/dashboard-calendar.png',
         'home' => 'images/icons/dashboard/home.png',
         'status' => 'images/icons/dashboard-status.png',

@@ -33,7 +33,29 @@ final class TenantServiceController extends Controller
             },
         ];
         $sortState = TableSort::state($request, $sortColumns, 'status', 'desc');
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'category' => ['nullable', 'string', 'regex:/^(uncategorized|[1-9][0-9]*)$/'],
+            'status' => ['nullable', Rule::in(['active', 'inactive'])],
+        ]);
+        $search = trim($filters['search'] ?? '');
+        $category = $filters['category'] ?? '';
+        $status = $filters['status'] ?? '';
         $servicesQuery = $barbershop->services()->getQuery();
+        if ($search !== '') {
+            $servicesQuery->where(function ($query) use ($search): void {
+                $query->whereLike('services.name', '%'.$search.'%')
+                    ->orWhereLike('services.description', '%'.$search.'%');
+            });
+        }
+        if ($category === 'uncategorized') {
+            $servicesQuery->whereNull('service_category_id');
+        } elseif ($category !== '') {
+            $servicesQuery->where('service_category_id', $category);
+        }
+        if ($status !== '') {
+            $servicesQuery->where('active', $status === 'active');
+        }
         if ($sortState['requested']) {
             TableSort::apply($servicesQuery, $sortColumns, $sortState['sort'], $sortState['direction']);
         } else {
@@ -50,6 +72,8 @@ final class TenantServiceController extends Controller
             'services' => $services,
             'serviceCategories' => $serviceCategories,
             'sortState' => $sortState,
+            'filters' => ['search' => $search, 'category' => $category, 'status' => $status],
+            'hasFilters' => $search !== '' || $category !== '' || $status !== '',
             'roleLabel' => TenantDashboard::roleLabel(TenantDashboard::membershipFor($user, $barbershop)),
             'canManageMembers' => true,
         ]);

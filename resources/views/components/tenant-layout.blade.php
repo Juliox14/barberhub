@@ -185,7 +185,11 @@
         @if ($canConnectGoogleCalendar)
             @include('tenant.partials.google-calendar-modal')
         @endif
-        <x-form-feedback />
+        @isset($feedback)
+            {{ $feedback }}
+        @else
+            <x-form-feedback />
+        @endisset
         <x-session-monitor />
     </body>
 </html>

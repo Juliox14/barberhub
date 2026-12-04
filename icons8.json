@@ -192,6 +192,34 @@
         "download": "https://img.icons8.com/?id=46&format=png&size=96",
         "size": 96,
         "license": "free-png-with-attribution"
+      },
+      "services-search": {
+        "id": "132",
+        "commonName": "search",
+        "file": "public/images/icons/services/search.png",
+        "source": "https://icons8.com/icon/132/search",
+        "license": "free-png-with-attribution"
+      },
+      "services-edit": {
+        "id": "49",
+        "commonName": "edit",
+        "file": "public/images/icons/services/edit.png",
+        "source": "https://icons8.com/icon/49/edit",
+        "license": "free-png-with-attribution"
+      },
+      "services-categories": {
+        "id": "843",
+        "commonName": "folder-invoices",
+        "file": "public/images/icons/services/categories.png",
+        "source": "https://icons8.com/icon/843/folder-invoices",
+        "license": "free-png-with-attribution"
+      },
+      "services-trash": {
+        "id": "1942",
+        "commonName": "trash",
+        "file": "public/images/icons/services/trash.png",
+        "source": "https://icons8.com/icon/1942/trash",
+        "license": "free-png-with-attribution"
       }
     },
     "rendering": "local-alpha-mask-currentColor",
