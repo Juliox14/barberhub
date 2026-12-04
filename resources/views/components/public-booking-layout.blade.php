@@ -38,7 +38,7 @@
                 @endif
                 <span data-branding-preview-shop-name>{{ $barbershop->name }}</span>
             </span>
-            <span class="bh-public-button bh-public-button--secondary" aria-disabled="true" tabindex="-1">Iniciar sesión</span>
+            <nav class="bh-public-header-actions" aria-label="Cuenta y reservas"><span class="bh-public-link" aria-disabled="true">Iniciar sesión</span></nav>
         @else
             <a href="{{ route('public.booking.create', $barbershop) }}" class="bh-public-identity">
                 @if ($barbershop->brand_logo_path)

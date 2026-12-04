@@ -111,7 +111,7 @@ $preview = $preview ?? false;
                     </div>
                 </section>
             </form>
-            <aside id="booking-details" class="bh-public-panel bh-public-reservation" aria-labelledby="reservation-heading" data-step-panel="4" tabindex="-1" @if ($preview) hidden @endif>
+            <aside id="booking-details" class="bh-public-panel bh-public-reservation" aria-labelledby="reservation-heading" data-step-panel="4" tabindex="-1" >
                 <header class="bh-public-reservation__heading">
                     <div><span>Paso 04</span>
                         <h2 id="reservation-heading">Tu reserva</h2>
@@ -136,8 +136,8 @@ $preview = $preview ?? false;
                     @csrf
                     <input type="hidden" name="service_id" value="{{ $service?->id }}">
                     <h3 class="sr-only">Tus datos</h3>
-                    <label>Tu nombre <input name="name" placeholder="Nombre y apellido" autocomplete="name" maxlength="255" value="{{ old('name', auth()->user()?->name) }}" required></label>
-                    <label>Correo electrónico <input type="email" name="email" placeholder="tu@correo.com" autocomplete="email" maxlength="255" value="{{ old('email', auth()->user()?->email) }}" @readonly($verifiedAccount) required></label>
+                    <label>Tu nombre <input name="name" placeholder="Nombre y apellido" autocomplete="name" maxlength="255" value="{{ old('name', $preview ? null : auth()->user()?->name) }}" required></label>
+                    <label>Correo electrónico <input type="email" name="email" placeholder="tu@correo.com" autocomplete="email" maxlength="255" value="{{ old('email', $preview ? null : auth()->user()?->email) }}" @readonly($verifiedAccount) required></label>
                     <label>Teléfono (opcional)<input type="tel" name="phone" placeholder="10 dígitos" autocomplete="tel" maxlength="40" value="{{ old('phone') }}"></label>
                     @unless ($verifiedAccount)
                     <div class="bh-public-verification">
@@ -151,7 +151,7 @@ $preview = $preview ?? false;
                             <p data-resend-status aria-live="polite"></p>
                         </div>
                         <p data-code-status role="status" aria-live="polite"></p>
-                        <noscript>Para verificar tu correo, activa JavaScript o inicia sesión con una cuenta de correo verificado.</noscript>
+                        @unless ($preview)<noscript>Para verificar tu correo, activa JavaScript o inicia sesión con una cuenta de correo verificado.</noscript>@endunless
                     </div>
                     @else
                     <p class="bh-public-help">Tu correo ya está verificado.</p>
@@ -168,7 +168,7 @@ $preview = $preview ?? false;
                 <button type="button" class="bh-public-button bh-public-button--secondary" data-wizard-back hidden>Volver</button>
                 <button type="button" class="bh-public-button" data-wizard-next hidden>Continuar</button>
                 @if ($preview)
-                    <span class="bh-public-button" aria-disabled="true">Continuar</span>
+                    <span class="bh-public-button" data-wizard-fallback aria-disabled="true">Continuar</span>
                 @else
                     <a href="#booking-details" class="bh-public-button" data-wizard-fallback>Continuar</a>
                 @endif

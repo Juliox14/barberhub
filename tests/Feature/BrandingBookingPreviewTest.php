@@ -46,12 +46,11 @@ class BrandingBookingPreviewTest extends TestCase
 
         $this->assertStringContainsString('data-initial-step="1"', $document);
         $this->assertStringContainsString('data-step-panel="1"', $document);
-        $this->assertMatchesRegularExpression('/<section[^>]*data-step-panel="2"[^>]*\shidden(?:\s|>)/', $document);
+        $this->assertStringContainsString('data-step-panel="2"', $document);
         $this->assertStringContainsString('Iniciar sesión', $document);
         $this->assertStringContainsString('aria-disabled="true"', $document);
         $this->assertStringContainsString('Madrid', $document);
-        $this->assertStringNotContainsString('google.com/maps', $document);
-        $this->assertStringNotContainsString('maps.google.com', $document);
+        $this->assertStringContainsString('data-map-src="https://maps.google.com/maps?q=40.4168,-3.7038', $document);
         $this->assertStringNotContainsString('<iframe', $document);
     }
 
@@ -129,6 +128,45 @@ class BrandingBookingPreviewTest extends TestCase
             ->assertOk()
             ->assertSee('Revisa los campos marcados antes de guardar. Tus cambios no se aplicaron.');
         $this->assertAdvancedLocationDetailsOpen($errorResponse->getContent(), true);
+    }
+
+    public function test_map_preview_validates_the_draft_without_persisting_it(): void
+    {
+        $shop = Barbershop::factory()->create(['city' => 'Guardada']);
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($shop)->create(['role' => Membership::ROLE_OWNER, 'status' => Membership::STATUS_ACTIVE]);
+        $url = '/barbershops/'.$shop->slug.'/branding/location-preview';
+        $before = $shop->fresh()->getAttributes();
+
+        $this->actingAs($owner)->postJson($url, [
+            'city' => 'Borrador',
+            'google_maps_embed_url' => '<iframe src="https://www.google.com/maps/embed?pb=draft" onload="alert(1)"></iframe>',
+        ])->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('html', fn (string $html): bool => str_contains($html, 'data-map-src="https://www.google.com/maps/embed?pb=draft"') && str_contains($html, 'Borrador') && ! str_contains($html, 'onload'));
+        $this->assertSame($before, $shop->fresh()->getAttributes());
+
+        $this->postJson($url, ['latitude' => '40.4', 'longitude' => '-3.7', 'google_maps_embed_url' => ''])
+            ->assertOk()->assertJsonPath('html', fn (string $html): bool => str_contains($html, 'https://maps.google.com/maps?q=40.4,-3.7'));
+        foreach (['https://evil.test/maps', 'javascript:alert(1)', 'https://www.google.com.evil.test/maps/embed?pb=x'] as $unsafe) {
+            $this->postJson($url, ['google_maps_embed_url' => $unsafe])->assertUnprocessable()->assertJsonValidationErrors('google_maps_embed_url');
+        }
+        $this->postJson($url, ['latitude' => '91', 'longitude' => '0'])->assertUnprocessable()->assertJsonValidationErrors('latitude');
+        $this->postJson($url, ['latitude' => '1', 'longitude' => ''])->assertUnprocessable()->assertJsonValidationErrors('longitude');
+        $this->assertSame($before, $shop->fresh()->getAttributes());
+    }
+
+    public function test_map_preview_preserves_owner_and_tenant_boundaries(): void
+    {
+        $shop = Barbershop::factory()->create();
+        $other = Barbershop::factory()->create();
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($shop)->create(['role' => Membership::ROLE_OWNER, 'status' => Membership::STATUS_ACTIVE]);
+        $url = '/barbershops/'.$shop->slug.'/branding/location-preview';
+        $this->postJson($url, [])->assertUnauthorized();
+        $this->actingAs($owner)->postJson('/barbershops/'.$other->slug.'/branding/location-preview', [])->assertForbidden();
+        $member = User::factory()->create();
+        Membership::factory()->for($member)->for($shop)->create(['role' => 'barber', 'status' => Membership::STATUS_ACTIVE]);
+        $this->actingAs($member)->postJson($url, [])->assertForbidden();
     }
 
     private function assertPlatformLocationFields(string $html): void

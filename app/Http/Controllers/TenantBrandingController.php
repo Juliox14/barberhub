@@ -7,6 +7,7 @@ use App\Models\Membership;
 use App\Support\BarbershopLocation;
 use App\Support\BrandingBookingPreview;
 use App\Support\TenantBranding;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -26,6 +27,21 @@ final class TenantBrandingController extends Controller
             'branding' => TenantBranding::resolve($barbershop),
             'bookingPreview' => $preview->render($barbershop),
         ]);
+    }
+
+    public function locationPreview(Request $request, Barbershop $barbershop): JsonResponse
+    {
+        $this->authorizeOwner($request, $barbershop);
+        BarbershopLocation::normalizeCountryCode($request);
+        $validated = $request->validate(BarbershopLocation::rules());
+        $fields = BarbershopLocation::submittedFields($request, $validated);
+        BarbershopLocation::validateFinalCoordinatePair($fields, $barbershop);
+        $draft = clone $barbershop;
+        $draft->forceFill($fields);
+
+        return response()->json([
+            'html' => view('components.barbershop-location', ['barbershop' => $draft, 'preview' => true])->render(),
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function update(Request $request, Barbershop $barbershop): RedirectResponse
