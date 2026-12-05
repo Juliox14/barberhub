@@ -22,6 +22,7 @@ class BarbershopFactory extends Factory
             'timezone' => 'UTC',
             'booking_heading' => 'Tu próxima cita, a tu manera.',
             'booking_theme' => 'light',
+            'booking_assignment_policy' => 'lowest_price',
         ];
     }
 }

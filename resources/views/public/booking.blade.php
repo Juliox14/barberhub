@@ -1,10 +1,13 @@
 @php
 /** @var \App\Models\Service|null $service */
 $preview = $preview ?? false;
+$bookingPrice = $service
+    ? (($anyBarber && isset($service->price_from)) ? 'Desde '.$service->price_from : $service->effective_price)
+    : '—';
 @endphp
 
 <x-public-booking-layout :barbershop="$barbershop" :branding="$branding" :preview="$preview">
-    <div class="bh-public-wizard" data-booking-wizard data-initial-step="{{ $errors->has('slot') || (old('name') && ! old('slot')) ? 4 : (old('slot') ? 3 : ($barberId === null ? 1 : ($service === null ? 2 : 3))) }}">
+    <div class="bh-public-wizard" data-booking-wizard data-initial-step="{{ $preview ? 1 : ($errors->has('slot') || (old('name') && ! old('slot')) ? 4 : (old('slot') ? 3 : ($barberId === null ? 1 : ($service === null ? 2 : 3)))) }}">
         <section class="bh-public-intro bh-public-intro--editorial" aria-labelledby="booking-heading">
             <div class="bh-public-intro__copy">
                 <p class="bh-public-intro__description" @if ($preview) data-branding-preview-description @endif>{{ $branding['description'] ?: $barbershop->name }}</p>
@@ -34,21 +37,33 @@ $preview = $preview ?? false;
             <p>Contacta a la barbería para consultar su disponibilidad.</p>
         </section>
         @else
-        @include('public.booking-progress', ['step' => $barberId === null ? 1 : ($service === null ? 2 : 3)])
+        @include('public.booking-progress', ['step' => $preview ? 1 : ($barberId === null ? 1 : ($service === null ? 2 : 3))])
         <div class="bh-public-columns bh-public-columns--editorial">
             <form method="GET" @unless ($preview) action="{{ route('public.booking.create', $barbershop) }}" data-availability data-availability-url="{{ route('public.availability', $barbershop) }}" data-booking-url="{{ route('public.booking.create', $barbershop) }}" @endunless class="bh-public-form bh-public-flow">
                 <section aria-labelledby="professional-heading" data-step-panel="1" tabindex="-1">
                     <header class="bh-public-section-heading"><span aria-hidden="true">01</span>
                         <h2 id="professional-heading">Elige un profesional</h2>
                     </header>
-                    <label>Profesional
-                        <select name="barber_id" required>
-                            <option value="">Seleccionar profesional</option>
-                            @foreach ($barbers as $barber)<option value="{{ $barber->id }}" @selected($barberId===$barber->id)>{{ $barber->display_name }}</option>@endforeach
-                        </select>
-                    </label>
+                    <fieldset class="bh-public-barber-picker" aria-describedby="professional-help">
+                        <legend class="sr-only">Selecciona un profesional o cualquiera</legend>
+                        <div class="bh-public-barber-picker__options" role="radiogroup" aria-label="Profesionales disponibles">
+                            <label class="bh-public-barber-choice bh-public-barber-choice--any">
+                                <input type="radio" name="barber_id" value="any" @checked($barberId === 'any') required>
+                                <span class="bh-public-barber-choice__avatar" aria-hidden="true"><span>✳</span><span class="bh-public-barber-choice__check">✓</span></span>
+                                <span class="bh-public-barber-choice__name">Cualquiera</span>
+                            </label>
+                            @foreach ($barbers as $barber)
+                            <label class="bh-public-barber-choice">
+                                <input type="radio" name="barber_id" value="{{ $barber->id }}" @checked((string) $barberId === (string) $barber->id) required>
+                                <span class="bh-public-barber-choice__avatar" aria-hidden="true"><span>{{ mb_strtoupper(mb_substr($barber->display_name, 0, 1)) }}</span><span class="bh-public-barber-choice__check">✓</span></span>
+                                <span class="bh-public-barber-choice__name" title="{{ $barber->display_name }}">{{ $barber->display_name }}</span>
+                            </label>
+                            @endforeach
+                        </div>
+                        <p id="professional-help" class="bh-public-help">Elige a quién prefieres o deja que encontremos la primera opción disponible.</p>
+                    </fieldset>
                 </section>
-                <section aria-labelledby="service-heading" data-step-panel="2" tabindex="-1" @if ($preview || $barberId===null) hidden @endif>
+                <section aria-labelledby="service-heading" data-step-panel="2" tabindex="-1" @if ($barberId===null) hidden @endif>
                     <header class="bh-public-section-heading"><span aria-hidden="true">02</span>
                         <h2 id="service-heading">Elige tu servicio</h2><small>Servicios disponibles</small>
                     </header>
@@ -59,14 +74,14 @@ $preview = $preview ?? false;
                             <h3 class="mb-2">{{ $group['name'] }}</h3>
                             @foreach ($group['services'] as $item)
                             <label class="bh-public-choice bh-public-service">
-                                <input type="radio" name="service_id" value="{{ $item->id }}" data-service-name="{{ $item->name }}" data-service-price="{{ $item->effective_price }}" data-service-duration="{{ $item->duration_minutes }}" @checked($service?->id === $item->id) required>
+                                <input type="radio" name="service_id" value="{{ $item->id }}" data-service-name="{{ $item->name }}" data-service-price="{{ $item->effective_price }}" @if ($anyBarber && isset($item->price_from)) data-service-price-from="{{ $item->price_from }}" @endif data-service-duration="{{ $item->duration_minutes }}" @checked($service?->id === $item->id) required>
                                 <span class="bh-public-service__details"><strong>{{ $item->name }}</strong>@if ($item->description)<small>{{ $item->description }}</small>@endif<small>{{ $item->duration_minutes }} min</small></span>
-                                <span class="bh-public-service__price">{{ $item->effective_price }}</span>
+                                <span class="bh-public-service__price">@if ($anyBarber && isset($item->price_from))Desde {{ $item->price_from }}@else{{ $item->effective_price }}@endif</span>
                             </label>
                             @endforeach
                             @endforeach
                         </div>
-                        <p data-service-status role="status" @if ($barberId !==null && $services->isNotEmpty()) hidden @endif>{{ $barberId !== null ? 'Este profesional aún no tiene servicios asignados.' : 'Selecciona un profesional para ver sus servicios.' }}</p>
+                        <p data-service-status role="status" @if ($barberId !==null && $services->isNotEmpty()) hidden @endif>{{ $barberId !== null ? 'No hay servicios disponibles para esta selección.' : 'Selecciona un profesional para ver sus servicios.' }}</p>
                     </fieldset>
                 </section>
                 <section aria-labelledby="slot-heading" data-step-panel="3" tabindex="-1" @if ($preview || $barberId===null) hidden @endif>
@@ -101,8 +116,8 @@ $preview = $preview ?? false;
                             <div class="bh-public-slots" data-slot-list aria-busy="false">
                                 @foreach ($slots as $slot)
                                 <label class="bh-public-choice">
-                                    <input type="radio" name="slot" form="public-booking-form" value="{{ $slot['barber_id'] }}|{{ $slot['starts_at'] }}" @checked(old('slot')===$slot['barber_id'].'|'.$slot['starts_at']) required>
-                                    <span><strong>{{ substr($slot['starts_at'], 11) }}</strong><small>{{ $slot['barber_name'] }}</small></span>
+                                    <input type="radio" name="slot" form="public-booking-form" value="{{ $slot['barber_id'] }}|{{ $slot['starts_at'] }}" @if (isset($slot['price'])) data-price="{{ $slot['price'] }}" @endif @checked(old('slot')===$slot['barber_id'].'|'.$slot['starts_at']) required>
+                                    <span><strong>{{ substr($slot['starts_at'], 11) }}</strong><small>{{ $slot['barber_name'] }}</small>@if (isset($slot['price']))<small>{{ $slot['price'] }}</small>@endif</span>
                                 </label>
                                 @endforeach
                             </div>
@@ -122,7 +137,7 @@ $preview = $preview ?? false;
                     <div>
                         <dt>Servicio</dt>
                         <dd><strong data-booking-service>{{ $service?->name ?? 'Elige un servicio' }}</strong><small data-booking-duration>{{ $service ? $service->duration_minutes.' min' : '—' }}</small></dd>
-                        <dd class="bh-public-preview__price" data-booking-price>{{ $service?->effective_price ?? '—' }}</dd>
+                        <dd class="bh-public-preview__price" data-booking-price>{{ $bookingPrice }}</dd>
                     </div>
                     <div>
                         <dt>Horario</dt>
@@ -135,6 +150,7 @@ $preview = $preview ?? false;
                     data-issue-url="{{ route('public.booking.email-code.store', $barbershop) }}" data-verify-url="{{ route('public.booking.email-code.verify', $barbershop) }}" @endunless class="bh-public-form">
                     @csrf
                     <input type="hidden" name="service_id" value="{{ $service?->id }}">
+                    <input type="hidden" name="barber_id" value="{{ $barberId }}">
                     <h3 class="sr-only">Tus datos</h3>
                     <label>Tu nombre <input name="name" placeholder="Nombre y apellido" autocomplete="name" maxlength="255" value="{{ old('name', $preview ? null : auth()->user()?->name) }}" required></label>
                     <label>Correo electrónico <input type="email" name="email" placeholder="tu@correo.com" autocomplete="email" maxlength="255" value="{{ old('email', $preview ? null : auth()->user()?->email) }}" @readonly($verifiedAccount) required></label>
@@ -156,14 +172,14 @@ $preview = $preview ?? false;
                     @else
                     <p class="bh-public-help">Tu correo ya está verificado.</p>
                     @endunless
-                    <div class="bh-public-total"><span>Precio del servicio</span><strong data-booking-price>{{ $service?->effective_price ?? '—' }}</strong></div>
+                    <div class="bh-public-total"><span>Precio del servicio</span><strong data-booking-price>{{ $bookingPrice }}</strong></div>
                     <button type="submit" class="bh-public-button" data-slot-submit @disabled(empty($slots) || ! $verifiedAccount)>Confirmar reserva</button>
                     <p class="bh-public-help">Revisarás los detalles antes de confirmar tu cita.</p>
                 </form>
             </aside>
         </div>
         <nav class="bh-public-mobile-bar" aria-label="Continuar con la reserva">
-            <div><strong data-booking-price>{{ $service?->effective_price ?? '—' }}</strong><span data-booking-time>Elige un horario</span><small data-booking-service>{{ $service?->name ?? 'Elige un servicio' }}</small></div>
+            <div><strong data-booking-price>{{ $bookingPrice }}</strong><span data-booking-time>Elige un horario</span><small data-booking-service>{{ $service?->name ?? 'Elige un servicio' }}</small></div>
             <div class="bh-public-wizard-actions">
                 <button type="button" class="bh-public-button bh-public-button--secondary" data-wizard-back hidden>Volver</button>
                 <button type="button" class="bh-public-button" data-wizard-next hidden>Continuar</button>

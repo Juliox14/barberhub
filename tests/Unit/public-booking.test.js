@@ -12,7 +12,7 @@ test('professional changes render category groups safely and keep uncategorized 
         querySelector() { return null; },
         ...properties,
     });
-    const professional = element({ value: '8', name: 'barber_id' });
+    const professional = element({ value: 'any', name: 'barber_id' });
     const serviceList = element();
     const serviceFieldset = element();
     const serviceStatus = element();
@@ -50,7 +50,7 @@ test('professional changes render category groups safely and keep uncategorized 
         createElement: (tagName) => element({ tagName }),
     };
     const services = [
-        { id: 11, name: 'Corte', description: '<script>bad()</script>', price: '200.00', duration_minutes: 30, category_id: 4, category_name: '<img src=x onerror=bad()>' },
+        { id: 11, name: 'Corte', description: '<script>bad()</script>', price: '200.00', price_from: '180.00', duration_minutes: 30, category_id: 4, category_name: '<img src=x onerror=bad()>' },
         { id: 12, name: 'Barba', description: null, price: '100.00', duration_minutes: 20, category_id: 4, category_name: '<img src=x onerror=bad()>' },
         { id: 13, name: 'Extra', description: null, price: '50.00', duration_minutes: 10, category_id: null, category_name: null },
     ];
@@ -62,13 +62,14 @@ test('professional changes render category groups safely and keep uncategorized 
 
     await professional.listeners.change();
 
-    assert.equal(new URL(requestedUrl, 'http://localhost').searchParams.get('barber_id'), '8');
+    assert.equal(new URL(requestedUrl, 'http://localhost').searchParams.get('barber_id'), 'any');
     assert.deepEqual(serviceList.children.map((node) => node.tagName === 'h3' ? node.textContent : node.children[1].children[0].textContent), [
         '<img src=x onerror=bad()>', 'Corte', 'Barba', 'Otros servicios', 'Extra',
     ]);
     assert.deepEqual(serviceList.children.filter((node) => node.tagName === 'h3').map((node) => node.className), ['mb-2', 'mb-2']);
     assert.equal(serviceList.children[1].children[0].name, 'service_id');
     assert.equal(serviceList.children[1].children[0].value, '11');
+    assert.equal(serviceList.children[1].children[2].textContent, 'Desde 180.00');
     assert.equal(serviceFieldset.disabled, false);
     assert.equal(serviceStatus.hidden, true);
     assert.equal(serviceInput.value, '');

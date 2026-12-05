@@ -9,8 +9,10 @@ use Carbon\CarbonImmutable;
 
 final class PublicBookingAvailability
 {
-    /** @return array<int, array{starts_at: string, barber_id: int, barber_name: string}> */
-    public function slots(Barbershop $barbershop, Service $service, string $date, ?int $barberId = null): array
+    public function __construct(private ServicePriceResolver $priceResolver) {}
+
+    /** @return array<int, array{starts_at: string, barber_id: int, barber_name: string, price?: string}> */
+    public function slots(Barbershop $barbershop, Service $service, string $date, ?int $barberId = null, ?string $assignmentPolicy = null): array
     {
         $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, $barbershop->timezone);
         $weekday = $day->dayOfWeek;
@@ -29,6 +31,30 @@ final class PublicBookingAvailability
             ->when($barberId !== null, fn ($query) => $query->whereKey($barberId))
             ->orderBy('id')
             ->get();
+        $prices = [];
+        $appointmentLoads = [];
+
+        if ($assignmentPolicy !== null) {
+            foreach ($barbers as $barber) {
+                $prices[$barber->id] = $this->priceResolver->resolve($barbershop, $barber, $service);
+                $appointmentLoads[$barber->id] = $barber->appointments()
+                    ->where('status', Appointment::STATUS_SCHEDULED)
+                    ->where('starts_at', '>=', $day->startOfDay())
+                    ->where('starts_at', '<', $day->addDay()->startOfDay())
+                    ->count();
+            }
+
+            $barbers = $barbers->sort(function ($left, $right) use ($assignmentPolicy, $prices, $appointmentLoads): int {
+                $comparison = match ($assignmentPolicy) {
+                    'least_daily_appointments' => $appointmentLoads[$left->id] <=> $appointmentLoads[$right->id],
+                    'stable_order' => 0,
+                    default => (float) $prices[$left->id] <=> (float) $prices[$right->id],
+                };
+
+                return $comparison !== 0 ? $comparison : ($left->id <=> $right->id);
+            })->values();
+        }
+
         $slots = [];
         $now = CarbonImmutable::now($barbershop->timezone);
         $duration = (int) $service->duration_minutes;
@@ -76,6 +102,7 @@ final class PublicBookingAvailability
                         'starts_at' => $key,
                         'barber_id' => $barber->id,
                         'barber_name' => $barber->display_name,
+                        ...($assignmentPolicy === null ? [] : ['price' => $prices[$barber->id]]),
                     ];
                 }
             }

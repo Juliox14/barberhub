@@ -28,7 +28,7 @@ final class PublicBookingAvailabilityController extends Controller
             'service_id' => ['required', 'integer'],
             'date' => ['required', 'string', 'date_format:Y-m-d'],
             'end_date' => ['sometimes', 'string', 'date_format:Y-m-d', 'after_or_equal:date'],
-            'barber_id' => ['sometimes', 'nullable', 'integer'],
+            'barber_id' => ['sometimes', 'nullable', 'string', 'regex:/\A(?:[0-9]+|any)\z/'],
         ]);
         $today = CarbonImmutable::today($barbershop->timezone);
         $date = CarbonImmutable::createFromFormat('!Y-m-d', $validated['date'], $barbershop->timezone);
@@ -57,13 +57,16 @@ final class PublicBookingAvailabilityController extends Controller
         }
 
         $barberId = $validated['barber_id'] ?? null;
-        if ($barberId !== null && ! Barber::query()
-            ->whereKey($barberId)
+        $anyBarber = $barberId === 'any';
+        if ($barberId !== null && ! $anyBarber && ! Barber::query()
+            ->whereKey((int) $barberId)
             ->where('barbershop_id', $barbershop->id)
             ->where('active', true)
             ->exists()) {
             abort(404);
         }
+        $selectedBarberId = $anyBarber ? null : ($barberId === null ? null : (int) $barberId);
+        $assignmentPolicy = $anyBarber ? $barbershop->booking_assignment_policy : null;
 
         if ($endDate !== null) {
             $weekdays = [];
@@ -83,7 +86,7 @@ final class PublicBookingAvailabilityController extends Controller
                     || $businessHour->closed
                     || $businessHour->opens_at === null
                     || $businessHour->closes_at === null;
-                $available = $availability->slots($barbershop, $service, $day->format('Y-m-d'), $barberId) !== [];
+                $available = $availability->slots($barbershop, $service, $day->format('Y-m-d'), $selectedBarberId, $assignmentPolicy) !== [];
 
                 $days[] = [
                     'date' => $day->format('Y-m-d'),
@@ -95,6 +98,6 @@ final class PublicBookingAvailabilityController extends Controller
             return response()->json(['days' => $days]);
         }
 
-        return response()->json(['slots' => $availability->slots($barbershop, $service, $date->format('Y-m-d'), $barberId)]);
+        return response()->json(['slots' => $availability->slots($barbershop, $service, $date->format('Y-m-d'), $selectedBarberId, $assignmentPolicy)]);
     }
 }

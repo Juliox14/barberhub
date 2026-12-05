@@ -36,7 +36,7 @@ final class PublicBookingController extends Controller
         $this->ensureAvailable($barbershop);
         $validated = $request->validate([
             'service_id' => ['nullable', 'integer'],
-            'barber_id' => ['nullable', 'integer'],
+            'barber_id' => ['nullable', 'string', 'regex:/\A(?:[0-9]+|any)\z/'],
             'date' => ['nullable', 'date_format:Y-m-d'],
         ]);
         $today = CarbonImmutable::today($barbershop->timezone);
@@ -44,12 +44,18 @@ final class PublicBookingController extends Controller
         $this->ensureDate($barbershop, $date);
         $barbers = $barbershop->barbers()->where('active', true)->orderBy('display_name')->get();
         $barberId = $validated['barber_id'] ?? null;
-        abort_if($barberId !== null && ! $barbers->contains('id', $barberId), 404);
+        $anyBarber = $barberId === 'any';
+        abort_if($barberId !== null && ! $anyBarber && ! $barbers->contains('id', (int) $barberId), 404);
         $services = $barberId === null
             ? collect()
             : $barbershop->services()
                 ->where('active', true)
-                ->whereHas('barbers', fn ($query) => $query->whereKey($barberId))
+                ->whereHas('barbers', function ($query) use ($barberId, $anyBarber, $barbershop): void {
+                    $query->where('barbershop_id', $barbershop->id)->where('active', true);
+                    if (! $anyBarber) {
+                        $query->whereKey((int) $barberId);
+                    }
+                })
                 ->with('category')
                 ->orderBy('name')
                 ->orderBy('id')
@@ -57,13 +63,21 @@ final class PublicBookingController extends Controller
         $groups = $serviceGroups->group($services);
         $service = isset($validated['service_id']) ? $services->firstWhere('id', $validated['service_id']) : null;
         abort_if(isset($validated['service_id']) && $service === null, 404);
-        $selectedBarber = $barberId === null ? null : $barbers->firstWhere('id', $barberId);
+        $selectedBarber = $barberId === null || $anyBarber ? null : $barbers->firstWhere('id', (int) $barberId);
 
         if ($selectedBarber !== null) {
             $effectivePrices = $priceResolver->resolveMany($barbershop, $selectedBarber, $services);
 
             foreach ($services as $listedService) {
                 $listedService->effective_price = $effectivePrices[$listedService->id];
+            }
+        } elseif ($anyBarber) {
+            foreach ($services as $listedService) {
+                $eligibleBarbers = $barbers->filter(fn ($barber) => $barber->services()->whereKey($listedService->id)->exists());
+                $prices = $eligibleBarbers->map(fn ($barber): string => $priceResolver->resolve($barbershop, $barber, $listedService));
+                $minimumPrice = $prices->sort(fn (string $left, string $right): int => (float) $left <=> (float) $right)->first();
+                $listedService->effective_price = $minimumPrice;
+                $listedService->price_from = $minimumPrice;
             }
         }
 
@@ -76,6 +90,7 @@ final class PublicBookingController extends Controller
                     'name' => $service->name,
                     'description' => $service->description,
                     'price' => $service->effective_price,
+                    'price_from' => $service->price_from ?? null,
                     'duration_minutes' => $service->duration_minutes,
                     'category_id' => $service->service_category_id,
                     'category_name' => $service->category?->name,
@@ -86,8 +101,9 @@ final class PublicBookingController extends Controller
         return response()->view('public.booking', [
             'barbershop' => $barbershop, 'branding' => TenantBranding::resolve($barbershop),
             'services' => $services, 'serviceGroups' => $groups, 'barbers' => $barbers, 'service' => $service, 'barberId' => $barberId,
+            'anyBarber' => $anyBarber,
             'date' => $date, 'today' => $today->format('Y-m-d'), 'lastDate' => $today->addDays(90)->format('Y-m-d'),
-            'slots' => $service ? $availability->slots($barbershop, $service, $date, $barberId) : [],
+            'slots' => $service ? $availability->slots($barbershop, $service, $date, $anyBarber ? null : ($barberId === null ? null : (int) $barberId), $anyBarber ? $barbershop->booking_assignment_policy : null) : [],
             'verifiedAccount' => $request->user()?->email_verified_at !== null,
         ])->header('Cache-Control', 'no-store, private');
     }
@@ -97,6 +113,7 @@ final class PublicBookingController extends Controller
         $this->ensureAvailable($barbershop);
         $validated = $request->validate([
             'service_id' => ['required', 'integer'],
+            'barber_id' => ['sometimes', 'nullable', 'string', 'regex:/\A(?:[0-9]+|any)\z/'],
             'slot' => ['required', 'string', 'regex:/\A\d+\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\z/'],
             'name' => ['required', 'string', 'max:255', 'not_regex:/^\s*$/u'],
             'email' => ['required', 'email', 'max:255'],
@@ -109,9 +126,21 @@ final class PublicBookingController extends Controller
         $date = substr($startsAt, 0, 10);
         $this->ensureDate($barbershop, $date);
         $service = $barbershop->services()->where('active', true)->findOrFail($validated['service_id']);
-        $slot = collect($availability->slots($barbershop, $service, $date, (int) $barberId))->firstWhere('starts_at', $startsAt);
+        $requestedBarber = $validated['barber_id'] ?? null;
+        $isAnyBarber = $requestedBarber === 'any';
+        if ($requestedBarber !== null && ! $isAnyBarber && (int) $requestedBarber !== (int) $barberId) {
+            throw ValidationException::withMessages(['slot' => 'El profesional no coincide con el horario elegido. Selecciona otro horario.']);
+        }
+        $candidateSlots = $availability->slots(
+            $barbershop,
+            $service,
+            $date,
+            $isAnyBarber ? null : (int) $barberId,
+            $isAnyBarber ? $barbershop->booking_assignment_policy : null,
+        );
+        $slot = collect($candidateSlots)->first(fn (array $candidate): bool => $candidate['starts_at'] === $startsAt && (int) $candidate['barber_id'] === (int) $barberId);
         if ($slot === null) {
-            throw ValidationException::withMessages(['slot' => 'Ese horario ya no está disponible. Selecciona otro.']);
+            throw ValidationException::withMessages(['slot' => 'Ese horario ya no está disponible para el profesional asignado. Selecciona otro.']);
         }
         $barber = $barbershop->barbers()->where('active', true)->findOrFail($slot['barber_id']);
         $price = $priceResolver->resolve($barbershop, $barber, $service);
@@ -130,12 +159,12 @@ final class PublicBookingController extends Controller
         return $this->respond($request, $barbershop, 'public.booking-summary', ['draft_id' => $draftId, 'draft_barber_id' => $slot['barber_id'], 'draft_service_id' => $service->id, 'summary' => $summary]);
     }
 
-    public function store(Request $request, Barbershop $barbershop, AppointmentScheduler $scheduler, GuestBookingVerification $verification, AppointmentHistory $history, GuestCustomerResolver $guestCustomers, AppointmentPushDispatcher $pushDispatcher, ServicePriceResolver $priceResolver): Response|JsonResponse|RedirectResponse
+    public function store(Request $request, Barbershop $barbershop, PublicBookingAvailability $availability, AppointmentScheduler $scheduler, GuestBookingVerification $verification, AppointmentHistory $history, GuestCustomerResolver $guestCustomers, AppointmentPushDispatcher $pushDispatcher, ServicePriceResolver $priceResolver): Response|JsonResponse|RedirectResponse
     {
         $this->ensureAvailable($barbershop);
         $validated = $request->validate(['draft_id' => ['required', 'string', 'size:64', 'alpha_num:ascii']]);
         $key = $this->draftKey($request, $barbershop, $validated['draft_id']);
-        $response = Cache::lock($key.':lock', 30)->get(function () use ($key, $request, $barbershop, $scheduler, $verification, $history, $guestCustomers, $pushDispatcher, $priceResolver): Response|JsonResponse|RedirectResponse {
+        $response = Cache::lock($key.':lock', 30)->get(function () use ($key, $request, $barbershop, $availability, $scheduler, $verification, $history, $guestCustomers, $pushDispatcher, $priceResolver): Response|JsonResponse|RedirectResponse {
             $draft = Cache::get($key);
             abort_unless(is_array($draft), 404, 'El resumen venció. Selecciona nuevamente tu horario.');
             $account = $request->user()?->email_verified_at !== null ? $request->user() : null;
@@ -153,10 +182,23 @@ final class PublicBookingController extends Controller
                 throw ValidationException::withMessages(['slot' => 'Ese horario ya pasó. Selecciona otro.']);
             }
             try {
-                $appointment = DB::transaction(function () use ($barbershop, $draft, $summary, $account, $startsAt, $scheduler, $history, $guestCustomers, $priceResolver): Appointment {
-                    $barber = $barbershop->barbers()->where('active', true)->findOrFail($draft['barber_id']);
-                    $service = $barbershop->services()->where('active', true)->findOrFail($draft['service_id']);
-                    $price = $priceResolver->resolve($barbershop, $barber, $service);
+                $appointment = DB::transaction(function () use ($barbershop, $availability, $draft, $summary, $account, $startsAt, $scheduler, $history, $guestCustomers, $priceResolver): Appointment {
+                    $barber = $barbershop->barbers()->where('active', true)->find($draft['barber_id']);
+                    $service = $barbershop->services()->where('active', true)->find($draft['service_id']);
+                    if ($barber === null || $service === null) {
+                        throw ValidationException::withMessages(['slot' => 'El horario o el profesional ya no está disponible. Elige otro horario.']);
+                    }
+                    $date = substr($summary['starts_at'], 0, 10);
+                    $stillAvailable = collect($availability->slots($barbershop, $service, $date, $barber->id))
+                        ->contains(fn (array $slot): bool => $slot['starts_at'] === $summary['starts_at']);
+                    if (! $stillAvailable) {
+                        throw ValidationException::withMessages(['slot' => 'Ese horario ya no está disponible para el profesional asignado. Elige otro horario.']);
+                    }
+                    try {
+                        $price = $priceResolver->resolve($barbershop, $barber, $service);
+                    } catch (ValidationException) {
+                        throw ValidationException::withMessages(['slot' => 'El servicio ya no está disponible para el profesional asignado. Elige otro horario.']);
+                    }
                     if ($price !== $summary['price'] || $service->duration_minutes !== $summary['duration']) {
                         throw ValidationException::withMessages(['slot' => 'El servicio cambió. Revisa un nuevo resumen antes de confirmar.']);
                     }

@@ -11,7 +11,12 @@ export function initializeBookingWizard(document) {
         let step = Number(root.dataset.initialStep) || 1;
         const labels = ['Seleccionar profesional', 'Seleccionar servicio', 'Seleccionar fecha y horario', 'Datos personales y confirmación'];
         const canAdvance = () => {
-            if (step === 1) return !!root.querySelector('[name="barber_id"]')?.value;
+            if (step === 1) {
+                const selectedBarber = root.querySelector('[name="barber_id"]:checked');
+                const barberInput = root.querySelector('[name="barber_id"]');
+
+                return barberInput?.type === 'radio' ? !!selectedBarber?.value : !!(selectedBarber?.value ?? barberInput?.value);
+            }
             if (step === 2) return !!root.querySelector('[name="service_id"]:checked');
             if (step === 3) {
                 return booking.dataset.availabilityReady === 'true'

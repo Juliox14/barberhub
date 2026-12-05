@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Models\Barber;
 use App\Models\Barbershop;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 use Illuminate\Support\ViewErrorBag;
 
 final class BrandingBookingPreview
@@ -21,24 +20,19 @@ final class BrandingBookingPreview
             ->where('active', true)
             ->orderBy('display_name')
             ->get();
-        /** @var Barber|null $selectedBarber */
-        $selectedBarber = null;
-        $services = $selectedBarber === null
-            ? new Collection
-            : $barbershop->services()
-                ->where('active', true)
-                ->whereHas('barbers', fn ($query) => $query->whereKey($selectedBarber->id))
-                ->with('category')
-                ->orderBy('name')
-                ->orderBy('id')
-                ->get();
+        $services = $barbershop->services()
+            ->where('active', true)
+            ->whereHas('barbers', fn ($query) => $query->where('barbershop_id', $barbershop->id)->where('active', true))
+            ->with('category')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get();
 
-        if ($selectedBarber !== null) {
-            $prices = $this->priceResolver->resolveMany($barbershop, $selectedBarber, $services);
-
-            foreach ($services as $service) {
-                $service->effective_price = $prices[$service->id];
-            }
+        foreach ($services as $service) {
+            $prices = $barbers->filter(fn (Barber $barber): bool => $barber->services()->whereKey($service->id)->exists())
+                ->map(fn (Barber $barber): string => $this->priceResolver->resolve($barbershop, $barber, $service));
+            $service->effective_price = $prices->sort(fn (string $left, string $right): int => (float) $left <=> (float) $right)->first();
+            $service->price_from = $service->effective_price;
         }
 
         $today = CarbonImmutable::today($barbershop->timezone);
@@ -50,7 +44,8 @@ final class BrandingBookingPreview
             'serviceGroups' => $this->serviceGroups->group($services),
             'barbers' => $barbers,
             'service' => null,
-            'barberId' => $selectedBarber?->id,
+            'barberId' => 'any',
+            'anyBarber' => true,
             'date' => $today->format('Y-m-d'),
             'today' => $today->format('Y-m-d'),
             'lastDate' => $today->addDays(90)->format('Y-m-d'),

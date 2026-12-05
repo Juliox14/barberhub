@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Barber;
 use App\Models\Barbershop;
 use App\Models\Membership;
+use App\Models\Service;
 use App\Models\User;
 use App\Support\BrandingBookingPreview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -92,6 +93,24 @@ class BrandingBookingPreviewTest extends TestCase
         $this->assertStringContainsString('Madrid', $document);
         $this->assertStringContainsString('data-map-src="https://maps.google.com/maps?q=40.4168,-3.7038', $document);
         $this->assertStringNotContainsString('<iframe', $document);
+    }
+
+    public function test_preview_selects_any_barber_and_shows_only_eligible_dummy_services_with_from_prices(): void
+    {
+        $this->withoutVite();
+        $barbershop = Barbershop::factory()->create();
+        $service = Service::factory()->for($barbershop)->create(['name' => 'Corte de muestra', 'price' => '42.00']);
+        Barber::factory()->for($barbershop)->create();
+        $inactiveService = Service::factory()->for($barbershop)->create(['name' => 'Servicio no elegible', 'active' => false]);
+
+        $document = $this->app->make(BrandingBookingPreview::class)->render($barbershop);
+
+        $this->assertStringContainsString('name="barber_id" value="any" checked', $document);
+        $this->assertStringContainsString('Cualquiera', $document);
+        $this->assertStringContainsString('Corte de muestra', $document);
+        $this->assertStringContainsString('Desde 42.00', $document);
+        $this->assertStringContainsString('data-service-price-from="42.00"', $document);
+        $this->assertStringNotContainsString($inactiveService->name, $document);
     }
 
     public function test_preview_only_contains_the_requested_tenant_content(): void

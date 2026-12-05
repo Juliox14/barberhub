@@ -52,12 +52,14 @@ export function createTenantBrandingEditor({
         ...initial,
         bookingHeading: initial.bookingHeading ?? 'Tu próxima cita, a tu manera.',
         theme: initial.theme ?? 'light',
+        assignmentPolicy: initial.assignmentPolicy ?? 'lowest_price',
     };
     const values = {
         ...saved,
         description: drafts.description ?? initial.description,
         bookingHeading: drafts.bookingHeading ?? saved.bookingHeading,
         theme: drafts.theme ?? saved.theme,
+        assignmentPolicy: drafts.assignmentPolicy ?? saved.assignmentPolicy,
     };
     const colorDrafts = {
         primary: drafts.primary ?? initial.primary,
@@ -220,6 +222,7 @@ export function createTenantBrandingEditor({
                 || this.values.description !== this.saved.description
                 || this.values.bookingHeading !== this.saved.bookingHeading
                 || this.values.theme !== this.saved.theme
+                || this.values.assignmentPolicy !== this.saved.assignmentPolicy
                 || LOCATION_FIELDS.some((field) => String(this.values[field] ?? '') !== String(this.saved[field] ?? ''))
                 || Object.values(this.selectedFiles).some((file) => file !== null);
         },
@@ -538,6 +541,8 @@ export function createTenantBrandingEditor({
             }
             const themeInput = root?.querySelector(`[name="booking_theme"][value="${this.saved.theme}"]`);
             if (themeInput) themeInput.checked = true;
+            const assignmentPolicyInput = root?.querySelector('[name="booking_assignment_policy"]');
+            if (assignmentPolicyInput) assignmentPolicyInput.value = this.saved.assignmentPolicy;
             for (const colorName of Object.keys(DEFAULT_COLORS)) {
                 const input = root?.querySelector(`[name="brand_${colorName === 'primary' ? 'primary' : 'accent'}_color"]`);
                 if (input) {

@@ -75,6 +75,18 @@ test('plain-text booking heading drafts are dirty and discard to the saved headi
     assert.equal(editor.values.bookingHeading, defaults.bookingHeading);
 });
 
+test('assignment policy drafts mark the editor dirty and discard to the saved policy', () => {
+    const { editor } = createEditor({ initial: { ...defaults, assignmentPolicy: 'lowest_price' } });
+    editor.values.assignmentPolicy = 'least_daily_appointments';
+
+    assert.equal(editor.dirty, true);
+
+    editor.discard();
+
+    assert.equal(editor.dirty, false);
+    assert.equal(editor.values.assignmentPolicy, 'lowest_price');
+});
+
 test('Alpine-reactive viewport snapshots update when preview mode changes', () => {
     const { editor } = createEditor();
     const state = reactive(editor);

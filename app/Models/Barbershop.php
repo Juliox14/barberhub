@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'longitude',
     'google_maps_embed_url',
     'barbers_can_edit_service_prices',
+    'booking_assignment_policy',
 ])]
 class Barbershop extends Model
 {
@@ -38,6 +39,7 @@ class Barbershop extends Model
         'barbers_can_edit_service_prices' => false,
         'booking_heading' => 'Tu próxima cita, a tu manera.',
         'booking_theme' => 'light',
+        'booking_assignment_policy' => 'lowest_price',
     ];
 
     /**

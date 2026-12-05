@@ -62,6 +62,9 @@ function initializeAvailability(document, fetchImplementation) {
         const status = document.querySelector('[data-slot-status]');
         const selected = document.querySelector('[data-selected-slot]');
         const professional = filters.querySelector('[name="barber_id"]');
+        const selectedProfessional = () => professional?.type === 'radio'
+            ? filters.querySelector('[name="barber_id"]:checked')?.value ?? ''
+            : professional?.value ?? '';
         if (!form || !list || !status) return;
         const fieldset = filters.querySelector('[data-slot-fieldset]') ?? form.querySelector('[data-slot-fieldset]');
         const dateField = filters.querySelector('[name="date"]');
@@ -210,7 +213,8 @@ function initializeAvailability(document, fetchImplementation) {
             calendarEnd.setUTCMonth(calendarEnd.getUTCMonth() + 1, 0);
             const last = [calendarEnd.toISOString().slice(0, 10), dateField.max].sort()[0];
             const query = new URLSearchParams({ service_id: service.value, date: first, end_date: last });
-            if (professional.value) query.set('barber_id', professional.value);
+            const professional = selectedProfessional();
+            if (professional) query.set('barber_id', professional);
             try {
                 const response = await fetchImplementation(`${filters.dataset.availabilityUrl}?${query}`, {
                     credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: calendarController.signal,
@@ -227,7 +231,8 @@ function initializeAvailability(document, fetchImplementation) {
                     const nextDay = new Date(`${monthEnd}T12:00:00Z`);
                     nextDay.setUTCDate(nextDay.getUTCDate() + 1);
                     const stripQuery = new URLSearchParams({ service_id: service.value, date: nextDay.toISOString().slice(0, 10), end_date: stripEnd });
-                    if (professional.value) stripQuery.set('barber_id', professional.value);
+                    const professional = selectedProfessional();
+                    if (professional) stripQuery.set('barber_id', professional);
                     const stripResponse = await fetchImplementation(`${filters.dataset.availabilityUrl}?${stripQuery}`, {
                         credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: calendarController.signal,
                     });
@@ -260,10 +265,12 @@ function initializeAvailability(document, fetchImplementation) {
             const date = filters.querySelector('[name="date"]').value;
             const time = choice?.querySelector('strong')?.textContent;
             const barber = choice?.querySelector('small')?.textContent;
+            const slotPrice = choice?.querySelector('[name="slot"]')?.dataset.price;
+            const minimumPrice = service?.dataset.servicePriceFrom;
             const preview = {
                 service: service?.dataset.serviceName ?? 'Elige un servicio',
                 duration: service ? `${service.dataset.serviceDuration} min` : '—',
-                price: service?.dataset.servicePrice ?? '—',
+                price: slotPrice ?? (minimumPrice ? `Desde ${minimumPrice}` : (service?.dataset.servicePrice ?? '—')),
                 date: date ? date.split('-').reverse().join('/') : 'Elige una fecha',
                 time: time ?? 'Elige un horario',
                 barber: barber ?? 'Profesional pendiente',
@@ -306,6 +313,7 @@ function initializeAvailability(document, fetchImplementation) {
                 input.type = 'radio';
                 input.name = 'slot';
                 input.value = `${slot.barber_id}|${slot.starts_at}`;
+                if (slot.price) input.dataset.price = slot.price;
                 input.required = true;
                 input.setAttribute('form', 'public-booking-form');
                 const details = document.createElement('span');
@@ -343,7 +351,7 @@ function initializeAvailability(document, fetchImplementation) {
             form.querySelector('[name="service_id"]').value = service.value;
             return load(filters.dataset.availabilityUrl, {
                 service_id: service.value,
-                barber_id: professional.value,
+                barber_id: selectedProfessional(),
                 date: filters.querySelector('[name="date"]').value,
             });
         };
@@ -359,7 +367,7 @@ function initializeAvailability(document, fetchImplementation) {
             const servicePanel = filters.querySelector('[data-step-panel="2"]');
             const slotPanel = filters.querySelector('[data-step-panel="3"]');
             const serviceInput = form.querySelector('[name="service_id"]');
-            const barberId = professional.value;
+            const barberId = selectedProfessional();
             if (serviceList) serviceList.replaceChildren();
             calendarRevision++;
             calendarController?.abort();
@@ -428,6 +436,7 @@ function initializeAvailability(document, fetchImplementation) {
                         input.required = true;
                         input.dataset.serviceName = service.name;
                         input.dataset.servicePrice = service.price;
+                        if (service.price_from) input.dataset.servicePriceFrom = service.price_from;
                         input.dataset.serviceDuration = String(service.duration_minutes);
                         const details = document.createElement('span');
                         details.className = 'bh-public-service__details';
@@ -444,7 +453,7 @@ function initializeAvailability(document, fetchImplementation) {
                         details.append(duration);
                         const price = document.createElement('span');
                         price.className = 'bh-public-service__price';
-                        price.textContent = service.price;
+                        price.textContent = service.price_from ? `Desde ${service.price_from}` : service.price;
                         label.append(input, details, price);
                         serviceList.append(label);
                     });
@@ -462,7 +471,6 @@ function initializeAvailability(document, fetchImplementation) {
                 }
             }
         };
-        professional?.addEventListener('change', refreshServices);
         renderDates();
         if (dates && !dates.hidden && picker) picker.open = false;
         filters.dataset.enhanced = 'true';
@@ -472,8 +480,14 @@ function initializeAvailability(document, fetchImplementation) {
         dateField.tabIndex = -1;
         dateField.setAttribute('aria-hidden', 'true');
         filters.addEventListener('submit', (event) => { event.preventDefault(); return refresh(); });
+        professional?.addEventListener('change', refreshServices);
         filters.addEventListener('change', (event) => {
-            if (event.target.name === 'barber_id') return;
+            if (event.target.name === 'barber_id') {
+                const submittedBarber = form.querySelector('[name="barber_id"]');
+                if (submittedBarber) submittedBarber.value = event.target.value;
+                if (event.target !== professional) return refreshServices();
+                return;
+            }
             if (event.target.name === 'service_id') {
                 calendarRevision++;
                 calendarController?.abort();

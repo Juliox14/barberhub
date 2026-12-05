@@ -68,6 +68,7 @@ final class TenantBrandingController extends Controller
                 },
             ],
             'booking_theme' => ['sometimes', 'required', 'in:light,dark'],
+            'booking_assignment_policy' => ['sometimes', 'required', 'in:lowest_price,least_daily_appointments,stable_order'],
             'brand_accent_color' => ['sometimes', 'nullable', 'regex:/\A#[0-9A-Fa-f]{6}\z/'],
             'brand_description' => ['nullable', 'string', 'max:1000'],
             'booking_heading' => ['sometimes', 'required', 'string', 'max:120'],
@@ -77,6 +78,7 @@ final class TenantBrandingController extends Controller
             'brand_primary_color.required' => 'El color principal es obligatorio.',
             'brand_primary_color.regex' => 'El color principal debe usar el formato #RRGGBB.',
             'booking_theme.in' => 'Selecciona el modo claro o el modo oscuro.',
+            'booking_assignment_policy.in' => 'Selecciona una política de asignación válida.',
             'brand_accent_color.regex' => 'El color de acento debe usar el formato #RRGGBB.',
             'brand_description.max' => 'La descripción no puede superar los 1000 caracteres.',
             'booking_heading.max' => 'El título no puede superar los 120 caracteres.',
@@ -125,6 +127,9 @@ final class TenantBrandingController extends Controller
             }
             if (array_key_exists('booking_theme', $validated)) {
                 $brandingFields['booking_theme'] = $validated['booking_theme'];
+            }
+            if (array_key_exists('booking_assignment_policy', $validated)) {
+                $brandingFields['booking_assignment_policy'] = $validated['booking_assignment_policy'];
             }
 
             $barbershop->update($brandingFields);
