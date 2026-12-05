@@ -1,6 +1,6 @@
 # Pending work integration into main
 Commit pending logical work in coherent units, then merge locally into main without pushing.
-Branch: feat/customer-profile-upcoming-appointments; delivery: local merge only; checks: full PHPUnit, Node, Vite build and scoped independent verification.
+Branch: main (integrated from feat/customer-profile-upcoming-appointments); delivery: local merge only, no push; checks: full PHPUnit, Node, Vite build and scoped independent verification.
 
 ## Specs
 S1. «Commitea todo lo pendiente estructuradamente y mergea a main»
@@ -9,7 +9,7 @@ S1. «Commitea todo lo pendiente estructuradamente y mergea a main»
 T1 | S1 | parent + gentle-ai-explore (evidence budget) | done | dependency map complete; private storage/Windows metadata ignored and stray nested controller excluded; commit pending.
 T2 | S1 | parent + gentle-ai-verify, Risk: item 2 (pending authentication/security changes) | done | full PHP947pass/3PGskip, JS60pass, browser14pass, build/Pint/diff/lint pass; independent auth recheck61/776 PASS; commit pending.
 T3 | S1 | parent | done | source commits563cc24,f32498f,794b794,a7faca7,a302f10; final integration-record commit accompanies local merge closure.
-T4 | S1 | parent | in_progress | local fast-forward merge to main without push, then integration-record commit and final branch/worktree checks.
+T4 | S1 | parent | done | main fast-forwarded633d38c..c89dc1a with6 preexisting+6 new commits; tracked worktree clean, one excluded empty generated stub preserved; final documentation closure accompanies this record.
 
 ## Log
 L1. User decision verbatim: Commitea todo lo pendiente estructuradamente y mergea a main
@@ -22,3 +22,4 @@ L7. Test-only corrections complete, no application/security source changed: auth
 L8. Planned6 coherent commits: runtime-ignore1file; contextual-auth57files (coupled context/routes/verification/session/invitation contracts, intentionally oversized rather than broken intermediate contracts); booking-auth-modals20files; landing-loader8files; customer-profile16files; integration-record1file. No unclassified logical work remains; only generated duplicate-path empty controller excluded. Private data remains ignored/preserved.
 L9. Browser correction complete: same3 auth specs now14/14 pass desktop+mobile with unchanged production source/security guards and unchanged timeouts; fixtures use null-aware desktop assertion, visible slot card/mobile progression and distinct verification emails to avoid cross-project rate-limit/user collisions. Parent inspected final spec and diff-check. All runnable required checks now passed except3 explicit PostgreSQL-only skips. Prior failed commands retained above as diagnostic history, not green evidence. T2 done; T3 commit execution starts.
 L10. Source units committed without private/generated data:563cc24 chore(git) exclusions;f32498f contextual customer auth57files3960 authored lines;794b794 booking modals/logout20files920 authored lines;a7faca7 landing/loader8files1850 authored lines;a302f10 profile/upcoming16files1321 authored lines. These cohesive units exceed400-line guidance because shared auth contracts/views/tests and requested complete UI behavior belong together; user explicitly authorized all pending work/local merge, no publishing. Total source authored lines:8057 (binary assets excluded); source diff counts are Git commit evidence, not a hard budget. Source units complete, final documentation checkpoint remains.
+L11. Documentation commit c89dc1a records work units and profile source commit a302f10. Initial git switch main was safely refused because task-file updates were uncommitted; committed those notes (no stash/reset), then git switch main + git merge --ff-only feat/customer-profile-upcoming-appointments succeeded. Observed main HEADc89dc1a; all6 earlier customer-integrity commits and6 new commits integrated, no merge conflict or rewritten history, no push. Final git status has only untracked app/Http/Controllers/Http/Controllers/GuestBookingEmailCodeController.php (empty generated duplicate-path stub, intentionally not committed/deleted). Runtime/private uploads/backups and Zone.Identifier ignored and preserved. Final closure commit changes only this tracking document; source bytes equal verified feature tip.
