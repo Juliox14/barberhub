@@ -9,6 +9,7 @@ import { createServiceCatalog } from './services-filters.js';
 import '../css/agenda.css';
 import '../css/tenant-branding.css';
 import '../css/public-booking.css';
+import '../css/public-booking-auth.css';
 import { createTenantBrandingEditor } from './tenant-branding.js';
 import { createSessionMonitor } from './session-monitor.js';
 import { createPlatformSidebar } from './platform-sidebar.js';
@@ -26,6 +27,10 @@ Alpine.data('tenantBrandingEditor', (root, initial, drafts) => createTenantBrand
 Alpine.start();
 initializePasswordFeedback(document);
 initializeRecaptchaModal(document, window);
+
+if (document.querySelector('[data-booking-auth-dialog]')) {
+    import('./public-booking-auth.js').then(({ initializeBookingAuthentication }) => initializeBookingAuthentication(document, window));
+}
 
 if (document.querySelector('[data-public-booking]')) {
     import('./public-booking.js').then(({ initializePublicBooking }) => initializePublicBooking(document));

@@ -192,12 +192,12 @@ class BarbershopLocationTest extends TestCase
         $shop = Barbershop::factory()->create();
 
         $this->get(route('public.booking.create', $shop))->assertOk()
-            ->assertDontSee('<iframe', false)->assertDontSee('google.com/maps', false);
+            ->assertDontSee('title="Mapa de Google Maps"', false)->assertDontSee('google.com/maps', false);
 
         $shop->update(['country_code' => 'US', 'region' => 'Alaska', 'city' => 'Anchorage', 'street_address' => '1 Main St']);
         $this->get(route('public.booking.create', $shop))->assertOk()
             ->assertSee('1 Main St, Anchorage, Alaska, Estados Unidos')
-            ->assertDontSee('<iframe', false)->assertDontSee('google.com/maps', false);
+            ->assertDontSee('title="Mapa de Google Maps"', false)->assertDontSee('google.com/maps', false);
     }
 
     public function test_summary_and_confirmation_render_the_location(): void

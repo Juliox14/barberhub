@@ -190,7 +190,8 @@ class BarbershopLocationEmbedTest extends TestCase
 
         DB::table('barbershops')->where('id', $shop->id)->update(['latitude' => null, 'longitude' => null]);
         $withoutCoordinates = $this->get(route('public.booking.create', $shop))->assertOk()->getContent();
-        $this->assertStringNotContainsString('<iframe', $withoutCoordinates);
+        $this->assertStringNotContainsString('title="Mapa de Google Maps"', $withoutCoordinates);
+        $this->assertStringNotContainsString('google.com/maps', $withoutCoordinates);
     }
 
     public function test_additive_embed_migration_preserves_a_preexisting_row(): void
@@ -249,9 +250,9 @@ class BarbershopLocationEmbedTest extends TestCase
 
     private function assertRenderedSafeEmbed(string $html): void
     {
-        $this->assertSame(1, substr_count($html, '<iframe'));
+        $this->assertSame(1, substr_count($html, 'title="Mapa de Google Maps"'));
+        $this->assertStringContainsString('<iframe title="Mapa de Google Maps"', $html);
         $this->assertStringContainsString('src="'.self::EMBED_URL.'"', $html);
-        $this->assertStringContainsString('title="Mapa de Google Maps"', $html);
         $this->assertStringContainsString('width="600" height="350"', $html);
         $this->assertStringContainsString('loading="lazy"', $html);
         $this->assertStringContainsString('referrerpolicy="no-referrer"', $html);

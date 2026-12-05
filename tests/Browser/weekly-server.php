@@ -8,11 +8,15 @@ use App\Models\BusinessHour;
 use App\Models\Membership;
 use App\Models\Service;
 use App\Models\User;
+use App\Notifications\CustomerAccountEmailCode;
+use App\Notifications\GuestBookingEmailCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Vite;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 
 require __DIR__.'/../../vendor/autoload.php';
@@ -30,6 +34,9 @@ if (PHP_SAPI === 'cli-server') {
 }
 
 $app = require __DIR__.'/../../bootstrap/app.php';
+if (getenv('BARVEL_BROWSER_AUTH_MODALS') === '1') {
+    $app->useStoragePath($state.'/storage');
+}
 $app->make(Kernel::class)->bootstrap();
 $dashboardClock = $state.'/dashboard-clock';
 if (in_array('--seed', $argv ?? [], true) && is_file($dashboardClock)) {
@@ -42,6 +49,14 @@ if (is_file($dashboardClock)) {
 }
 $app->make(Vite::class)->useHotFile($state.'/hot');
 config(['view.compiled' => $state.'/views']);
+if (getenv('BARVEL_BROWSER_AUTH_MODALS') === '1') {
+    Event::listen(NotificationSent::class, function ($event) use ($state): void {
+        if ($event->notification instanceof CustomerAccountEmailCode
+            || $event->notification instanceof GuestBookingEmailCode) {
+            file_put_contents($state.'/booking-auth-mail.json', json_encode(['code' => $event->notification->code]));
+        }
+    });
+}
 
 if (in_array('--seed', $argv ?? [], true)) {
     $exitCode = Artisan::call('migrate:fresh', ['--force' => true]);
@@ -51,6 +66,10 @@ if (in_array('--seed', $argv ?? [], true)) {
     $owner = User::factory()->create(['name' => 'Browser test owner', 'email' => 'weekly@example.test', 'password' => Hash::make('Browser-test-password!42')]);
     $shop = Barbershop::factory()->create(['name' => 'Browser test shop', 'slug' => 'weekly-browser-test']);
     Membership::factory()->for($owner)->for($shop)->create(['role' => Membership::ROLE_OWNER]);
+    if (in_array('--booking-auth', $argv ?? [], true)) {
+        $shop->update(['brand_primary_color' => '#243C84']);
+        User::factory()->create(['name' => 'Cliente de prueba', 'email' => 'booking-client@example.test', 'password' => Hash::make('Browser-test-password!42')]);
+    }
     foreach (range(1, 6) as $weekday) {
         BusinessHour::factory()->for($shop)->create(['weekday' => $weekday, 'opens_at' => $weekday === 6 ? '10:00' : '09:00', 'closes_at' => $weekday === 6 ? '16:00' : '18:00']);
     }

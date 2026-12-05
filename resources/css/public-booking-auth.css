@@ -1,0 +1,85 @@
+.bh-booking-auth-action { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; padding: .625rem 1rem; border: 1px solid transparent; border-radius: .75rem; font-weight: 600; line-height: 1.25; text-decoration: none; transition: background-color .16s ease, box-shadow .16s ease, transform .16s ease; }
+.bh-booking-auth-action--ghost { background: transparent; color: var(--bh-canvas); }
+.bh-booking-auth-action--ghost:hover { background: color-mix(in srgb, var(--bh-canvas) 7%, var(--bh-brand-surface)); }
+.bh-booking-auth-action--primary { background: var(--bh-brand-primary); color: var(--bh-brand-primary-ink); }
+.bh-booking-auth-action--primary:hover { background: color-mix(in srgb, var(--bh-brand-primary) 90%, var(--bh-brand-primary-ink)); }
+.bh-booking-auth-action:active { transform: translateY(1px); }
+.bh-booking-auth-action:focus-visible, .bh-booking-auth-close:focus-visible { outline: 3px solid var(--bh-canvas); outline-offset: 3px; }
+.bh-booking-auth-long { display: block; max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bh-booking-auth-short { display: none; }
+.bh-public-header-actions:has(.bh-booking-auth-action) { gap: .5rem; }
+html.bh-booking-auth-open { overflow: hidden; }
+.bh-booking-auth-dialog { width: min(29rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow: hidden; border: 0; border-radius: 1rem; background: var(--bh-brand-surface); color: var(--bh-canvas); box-shadow: 0 24px 70px rgb(0 0 0 / 25%); }
+.bh-booking-auth-dialog::backdrop { background: rgb(0 0 0 / 42%); }
+.bh-booking-auth-dialog[open] { animation: bh-booking-auth-enter .16s ease-out; }
+.bh-booking-auth-dialog[data-closing] { opacity: 0; transform: translateY(.35rem); transition: opacity .15s ease, transform .15s ease; }
+.bh-booking-auth-toolbar { position: relative; z-index: 1; height: 0; }
+.bh-booking-auth-close { position: absolute; top: .375rem; right: .375rem; display: grid; width: 2.75rem; height: 2.75rem; padding: 0; place-items: center; border: 0; border-radius: .625rem; color: var(--bh-canvas); background: transparent; cursor: pointer; }
+.bh-booking-auth-close:hover { background: color-mix(in srgb, var(--bh-canvas) 7%, var(--bh-brand-surface)); }
+.bh-booking-auth-close:active { background: color-mix(in srgb, var(--bh-canvas) 12%, var(--bh-brand-surface)); }
+.bh-booking-auth-dialog iframe { display: block; width: 100%; height: 1px; border: 0; background: var(--bh-brand-surface); }
+.bh-public .bh-booking-auth-status { margin: 0; padding: 3.5rem 1.5rem 1.5rem; }
+.bh-public .bh-booking-auth-notice { position: fixed; z-index: 30; right: 1rem; bottom: 1rem; left: 1rem; width: fit-content; max-width: calc(100% - 2rem); margin: auto; padding: .875rem 1rem; border: 1px solid var(--bh-public-border); border-radius: .75rem; background: var(--bh-brand-surface); color: var(--bh-canvas); box-shadow: 0 8px 24px var(--bh-public-shadow); }
+.bh-customer-auth { scrollbar-width: thin; scrollbar-color: var(--bh-public-border) var(--bh-brand-surface); }
+.bh-customer-auth-card { width: min(100% - 2rem, 29rem); margin: 2rem auto; padding: 1.5rem; }
+.bh-customer-auth--embedded .bh-customer-auth-card { width: 100%; margin: 0; padding: 1.5rem 1.5rem 1.25rem; }
+.bh-customer-auth-identity { display: flex; flex-direction: column; align-items: center; gap: .5rem; margin-bottom: 1rem; padding-inline: 2rem; text-align: center; overflow-wrap: anywhere; font-size: .875rem; }
+.bh-customer-auth-identity img { flex-shrink: 0; width: 3rem; height: 3rem; object-fit: contain; }
+.bh-public.bh-customer-auth h1 { max-width: 100%; margin: 0; font-size: clamp(1.375rem, 5vw, 1.625rem); line-height: 1.25; overflow-wrap: anywhere; }
+.bh-customer-auth header { display: grid; gap: .375rem; margin: 0 0 1.25rem; text-align: center; }
+.bh-public.bh-customer-auth header p { margin: 0; font-size: .8125rem; line-height: 1.6; text-wrap: pretty; overflow-wrap: anywhere; }
+.bh-customer-auth p, .bh-customer-auth .bh-auth-muted { color: var(--bh-public-muted); }
+.bh-customer-auth .bh-auth-text, .bh-customer-auth label { color: var(--bh-canvas); }
+.bh-customer-auth .bh-auth-link, .bh-customer-auth a { color: var(--bh-brand-primary-text); text-underline-offset: .2em; }
+.bh-customer-auth a:hover { text-decoration-thickness: 2px; }
+.bh-customer-auth .bh-auth-surface { background: var(--bh-brand-surface); }
+.bh-customer-auth .bh-auth-border { border-color: var(--bh-public-border); }
+.bh-customer-auth form { display: grid; gap: .75rem; }
+.bh-customer-auth-card > form { margin: 0; }
+.bh-customer-auth-card > form + form { margin-top: .75rem; }
+.bh-customer-auth form > div > label, .bh-customer-auth form > div > div > label { font-size: .8125rem; line-height: 1.5; }
+.bh-customer-auth form > div > .mt-2 { margin-top: .375rem; }
+.bh-public.bh-customer-auth .bh-customer-auth-card input:where(:not([type=checkbox]):not([type=radio]):not([type=hidden])) { height: 2.75rem; min-height: 2.75rem; padding: .625rem .75rem; border: 1px solid var(--bh-public-border); border-radius: .625rem; background: var(--bh-brand-surface); color: var(--bh-canvas); font-size: 1rem; line-height: 1.5; box-shadow: none; }
+.bh-public.bh-customer-auth [x-data] > input { padding-right: 3rem !important; }
+.bh-customer-auth [x-data] > button { top: 0; bottom: auto; width: 2.75rem; height: 2.75rem; color: var(--bh-public-muted); }
+.bh-customer-auth [x-data] > button:hover { color: var(--bh-brand-primary-text); }
+.bh-customer-auth input::placeholder { color: var(--bh-public-muted); }
+.bh-public.bh-customer-auth input:not([type=hidden]):focus { border-color: var(--bh-brand-primary-text); outline: 2px solid var(--bh-brand-primary-text); outline-offset: 2px; box-shadow: none; }
+.bh-public.bh-customer-auth input:is(:autofill, :-webkit-autofill), .bh-public.bh-customer-auth input:is(:autofill, :-webkit-autofill):focus { -webkit-text-fill-color: var(--bh-canvas); caret-color: var(--bh-canvas); -webkit-box-shadow: 0 0 0 1000px var(--bh-brand-surface) inset; box-shadow: 0 0 0 1000px var(--bh-brand-surface) inset; }
+.bh-customer-auth button:focus-visible, .bh-customer-auth a:focus-visible { outline: 2px solid var(--bh-brand-primary-text); outline-offset: 3px; box-shadow: none; }
+.bh-public.bh-customer-auth .bh-auth-submit { display: flex; width: 100%; align-items: center; justify-content: center; min-height: 2.75rem; padding: .625rem 1rem; border: 1px solid transparent; border-radius: .625rem; background: var(--bh-brand-primary); color: var(--bh-brand-primary-ink); font-size: .875rem; font-weight: 600; }
+.bh-public.bh-customer-auth .bh-auth-submit:hover { background: color-mix(in srgb, var(--bh-brand-primary) 90%, var(--bh-brand-primary-ink)); }
+.bh-public.bh-customer-auth .bh-auth-submit:active { transform: translateY(1px); }
+.bh-customer-auth form > .bh-auth-submit:not(:first-child) { margin-top: .25rem; }
+.bh-public.bh-customer-auth .bh-auth-secondary { background: transparent; color: var(--bh-canvas); border-color: var(--bh-public-border); }
+.bh-public.bh-customer-auth .bh-auth-secondary:hover { background: color-mix(in srgb, var(--bh-canvas) 5%, var(--bh-brand-surface)); }
+.bh-public.bh-customer-auth input[type=checkbox] { appearance: auto; width: 1rem; height: 1rem; min-height: 0; padding: 0; border-radius: .25rem; accent-color: var(--bh-brand-primary); color: var(--bh-brand-primary); }
+.bh-public.bh-customer-auth label:has(input[type=checkbox]) { display: flex; align-items: center; gap: .5rem; font-size: .8125rem; }
+.bh-customer-auth [role=status] { margin: 0 0 .75rem; padding: .75rem; border: 1px solid var(--bh-public-border); border-radius: .625rem; background: var(--bh-brand-surface); color: var(--bh-canvas); font-size: .8125rem; }
+.bh-customer-auth .bh-auth-password-requirements { margin-top: .5rem; }
+.bh-auth-password-requirements ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
+.bh-auth-password-requirements li { display: flex; align-items: center; gap: .375rem; color: var(--bh-public-muted); font-size: .6875rem; line-height: 1.5; }
+.bh-auth-password-requirements svg { flex-shrink: 0; }
+.bh-auth-password-requirements li:not([data-met=true]) svg path { visibility: hidden; }
+.bh-auth-password-requirements li[data-met=true] { color: var(--bh-brand-primary-text); }
+.bh-customer-auth .bh-auth-password-requirements [data-requirement-state] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bh-customer-auth [data-password-confirmation-status] { margin: .375rem 0 0; padding: 0; border: 0; background: none; font-size: .75rem; }
+.bh-customer-auth [data-password-confirmation-status]:empty { display: none; }
+.bh-customer-auth [data-password-confirmation-status].text-emerald-300 { color: var(--bh-brand-primary-text); }
+.bh-customer-auth [data-password-confirmation-status].text-rose-300 { color: var(--bh-public-danger-text); }
+.bh-public.bh-customer-auth .bh-customer-auth-card > form + p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: .25rem; margin: 1.25rem 0 0; font-size: .8125rem; text-align: center; }
+.bh-public.bh-customer-auth .bh-customer-auth-card > .bh-customer-auth-signature { margin: 1.5rem 0 0; text-align: center; font-size: .6875rem; color: var(--bh-public-muted); }
+.bh-public.bh-customer-auth #code-help { margin: .375rem 0 0; font-size: .75rem; }
+@keyframes bh-booking-auth-enter { from { opacity: .5; transform: translateY(.35rem); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 36rem) {
+    .bh-booking-auth-long { display: none; }
+    .bh-booking-auth-short { display: inline; }
+    .bh-booking-auth-action { padding-inline: .75rem; font-size: .75rem; }
+    .bh-public-header:has(.bh-booking-auth-action) { gap: .5rem; }
+    .bh-public-header:has(.bh-booking-auth-action) .bh-public-identity { font-size: .75rem; }
+    .bh-public-header:has(.bh-booking-auth-action) .bh-public-identity img { width: 1.75rem; height: 1.75rem; }
+    .bh-customer-auth--embedded .bh-customer-auth-card { padding-inline: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bh-booking-auth-action, .bh-booking-auth-dialog, .bh-booking-auth-dialog[data-closing], .bh-customer-auth .bh-auth-submit { animation: none; transition: none; transform: none; }
+}

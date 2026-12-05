@@ -46,16 +46,22 @@
                 @endif
                 <span>{{ $barbershop->name }}</span>
             </a>
-            <nav class="bh-public-header-actions" aria-label="Cuenta y reservas">
+            <nav class="bh-public-header-actions" aria-label="Cuenta y reservas" data-customer-state="{{ !auth()->check() ? 'guest' : (auth()->user()->customers()->where('barbershop_id', $barbershop->id)->exists() ? 'linked' : 'unlinked') }}" data-customer-verified="{{ auth()->user()?->email_verified_at !== null ? 'true' : 'false' }}" data-customer-id="{{ auth()->id() }}">
                 @if (auth()->check())
                     @if (auth()->user()->customers()->where('barbershop_id', $barbershop->id)->exists())
                         <a href="{{ route('customer.profile.show', $barbershop) }}" class="bh-public-link">Mi perfil</a>
                     @else
-                        <a href="{{ route('customer.join.show', $barbershop) }}" class="bh-public-link">Únete a {{ $barbershop->name }}</a>
+                        <a href="{{ route('customer.join.show', $barbershop) }}" class="bh-booking-auth-action bh-booking-auth-action--primary" data-booking-auth-open aria-label="Únete a {{ $barbershop->name }}"><span class="bh-booking-auth-long">Únete a {{ $barbershop->name }}</span><span class="bh-booking-auth-short" aria-hidden="true">Únete</span></a>
                     @endif
+                    <form method="POST" action="{{ route('logout') }}" class="m-0">
+                        @csrf
+                        <button type="submit" class="bh-booking-auth-action bh-booking-auth-action--ghost" style="width: 2.75rem; padding: .625rem;" aria-label="Cerrar sesión" title="Cerrar sesión">
+                            <span aria-hidden="true" style="display: block; width: 1.25rem; height: 1.25rem; background-color: currentColor; -webkit-mask: url('{{ asset('images/icons/booking-logout.png') }}') center / contain no-repeat; mask: url('{{ asset('images/icons/booking-logout.png') }}') center / contain no-repeat;"></span>
+                        </button>
+                    </form>
                 @else
-                    <a href="{{ route('customer.auth.login', $barbershop) }}" class="bh-public-link">Iniciar sesión</a>
-                    <a href="{{ route('customer.auth.register', $barbershop) }}" class="bh-public-link">Únete a {{ $barbershop->name }}</a>
+                    <a href="{{ route('customer.auth.login', $barbershop) }}" class="bh-booking-auth-action bh-booking-auth-action--ghost" data-booking-auth-open aria-label="Iniciar sesión"><span class="bh-booking-auth-long">Iniciar sesión</span><span class="bh-booking-auth-short" aria-hidden="true">Ingresar</span></a>
+                    <a href="{{ route('customer.auth.register', $barbershop) }}" class="bh-booking-auth-action bh-booking-auth-action--primary" data-booking-auth-open aria-label="Únete a {{ $barbershop->name }}"><span class="bh-booking-auth-long">Únete a {{ $barbershop->name }}</span><span class="bh-booking-auth-short" aria-hidden="true">Únete</span></a>
                 @endif
             </nav>
         @endif
@@ -69,6 +75,17 @@
         @endif
         {{ $slot }}
     </main>
+    @unless ($preview)
+        <dialog class="bh-booking-auth-dialog" data-booking-auth-dialog aria-modal="true" aria-labelledby="booking-auth-title" data-booking-url="{{ route('public.booking.create', $barbershop) }}" data-session-url="{{ route('session.status') }}">
+            <div class="bh-booking-auth-toolbar">
+                <h2 id="booking-auth-title" class="sr-only">Acceso de clientes · {{ $barbershop->name }}</h2>
+                <button type="button" class="bh-booking-auth-close" data-booking-auth-close aria-label="Cerrar autenticación"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke-linecap="round" /></svg></button>
+            </div>
+            <p role="status" class="bh-booking-auth-status" data-booking-auth-status>Cargando…</p>
+            <iframe title="Acceso de clientes de {{ $barbershop->name }}" data-booking-auth-frame hidden></iframe>
+        </dialog>
+        <p class="bh-booking-auth-notice" role="status" data-booking-auth-notice hidden></p>
+    @endunless
     <footer class="bh-public-footer">Reservas con {{ config('app.name', 'Barvel') }} · Horarios de {{ $barbershop->timezone }}@unless ($preview) · <a href="https://icons8.com" class="bh-public-link">Iconos de Icons8</a>@endunless</footer>
 </body>
 </html>

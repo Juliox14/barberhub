@@ -61,6 +61,9 @@ function createBookingDocument() {
         '[data-selected-slot]': element(),
     };
     const document = {
+        listeners: {},
+        addEventListener(name, listener) { this.listeners[name] = listener; },
+        dispatchEvent(event) { this.listeners[event.type]?.(event); },
         querySelector: (selector) => nodes[selector] ?? null,
         querySelectorAll: (selector) => nodes[selector] ? [nodes[selector]] : [],
         createElement: (tagName) => element({ tagName }),

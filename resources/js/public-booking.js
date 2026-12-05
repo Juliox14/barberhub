@@ -636,6 +636,7 @@ export function initializePublicBooking(document, fetchImplementation = fetch, t
     const issuedEmails = new Set();
     document.querySelectorAll('[data-public-booking]').forEach((form) => {
         updateBookingSubmit(form);
+        document.addEventListener('booking:authentication-changed', () => updateBookingSubmit(form));
         const issue = form.querySelector('[data-issue-code]');
         const verify = form.querySelector('[data-verify-code]');
         const status = form.querySelector('[data-code-status]');
@@ -650,7 +651,7 @@ export function initializePublicBooking(document, fetchImplementation = fetch, t
         let revision = 0;
         let pending = false;
         let cooldownTimer;
-        const csrf = form.querySelector('[name="_token"]').value;
+        const csrf = () => form.querySelector('[name="_token"]').value;
         const stopCooldownTimer = () => {
             if (cooldownTimer === undefined) return;
             clearIntervalImplementation(cooldownTimer);
@@ -692,7 +693,7 @@ export function initializePublicBooking(document, fetchImplementation = fetch, t
             verify.disabled = true;
             status.textContent = 'Procesando…';
             try {
-                const result = await requestVerification(url, payload, csrf, fetchImplementation);
+                const result = await requestVerification(url, payload, csrf(), fetchImplementation);
                 if (!isCurrent()) return;
                 if (confirmsEmail && result.verified !== true) {
                     throw new Error('No pudimos verificar el correo. Revisa el código o solicita uno nuevo.');

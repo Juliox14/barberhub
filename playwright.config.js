@@ -19,7 +19,7 @@ export default defineConfig({
         { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 } } },
         { name: 'mobile', use: { ...devices['Pixel 7'] } },
     ],
-    webServer: {
+    webServer: process.env.BARVEL_BROWSER_AUTH_MODALS === '1' && process.env.BARVEL_BROWSER_EXTERNAL_SERVER === '1' ? undefined : {
         command: 'php -S 127.0.0.1:8876 -t public tests/Browser/weekly-server.php',
         url: 'http://127.0.0.1:8876/login',
         reuseExistingServer: false,

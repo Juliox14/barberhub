@@ -45,6 +45,9 @@ test('professional changes render category groups safely and keep uncategorized 
         '[data-selected-slot]': selectedSlot,
     };
     const document = {
+        listeners: {},
+        addEventListener(name, listener) { this.listeners[name] = listener; },
+        dispatchEvent(event) { this.listeners[event.type]?.(event); },
         querySelector: (selector) => nodes[selector] ?? null,
         querySelectorAll: (selector) => nodes[selector] ? [nodes[selector]] : [],
         createElement: (tagName) => element({ tagName }),
@@ -192,6 +195,9 @@ test('changing filters updates the actual form, clears stale slots and keeps con
     const mobilePrice = element();
     const nodes = { '[data-availability]': root, '[data-public-booking]': booking, '[data-slot-list]': list, '[data-slot-status]': status, '[data-selected-slot]': selected };
     const document = {
+        listeners: {},
+        addEventListener(name, listener) { this.listeners[name] = listener; },
+        dispatchEvent(event) { this.listeners[event.type]?.(event); },
         querySelector: (selector) => nodes[selector] ?? null,
         querySelectorAll: (selector) => {
             const key = selector.match(/^\[data-booking-(.+)\]$/)?.[1];
@@ -236,6 +242,11 @@ test('changing filters updates the actual form, clears stale slots and keeps con
     assert.equal(preview.time.textContent, '10:00');
     assert.equal(preview.barber.textContent, 'María');
     booking.dataset.emailVerified = 'false';
+    document.dispatchEvent({ type: 'booking:authentication-changed' });
+    assert.equal(submit.disabled, true);
+    assert.equal(serviceField.value, '2');
+    assert.equal(contact.value, 'Sin perder mis datos');
+    assert.equal(selected.textContent, '10:00 con María');
     await dates.children[4].querySelector('button').listeners.click();
     assert.equal(submit.disabled, true);
     assert.equal(date.value, '2026-10-09');
@@ -244,6 +255,8 @@ test('changing filters updates the actual form, clears stale slots and keeps con
     assert.equal(contact.value, 'Sin perder mis datos');
     assert.equal(dates.children[4].querySelector('button')['aria-pressed'], 'true');
     booking.dataset.emailVerified = 'true';
+    document.dispatchEvent({ type: 'booking:authentication-changed' });
+    assert.equal(submit.disabled, false);
     date.value = date.max;
     await root.listeners.change({ target: { name: 'date' } });
     assert.equal(submit.disabled, false);
@@ -286,15 +299,20 @@ function verificationPage(fetchImplementation, availabilityReady = 'true', timer
         dataset: { issueUrl: '/issue', verifyUrl: '/verify', emailVerified: 'false', availabilityReady },
         querySelector: (selector) => nodes[selector] ?? null,
     });
-    const document = { querySelectorAll: (selector) => selector === '[data-public-booking]' ? [form] : [] };
+    const document = {
+        listeners: {},
+        addEventListener(name, listener) { this.listeners[name] = listener; },
+        dispatchEvent(event) { this.listeners[event.type]?.(event); },
+        querySelectorAll: (selector) => selector === '[data-public-booking]' ? [form] : [],
+    };
     initializePublicBooking(document, fetchImplementation, timers);
-    return { issue, verify, status, resendStatus, email, code, controls, codeControls, submit };
+    return { issue, verify, status, resendStatus, email, code, controls, codeControls, submit, csrf };
 }
 
 test('only confirmed email hides verification controls and changing address requires a new code', async () => {
     const requests = [];
     const page = verificationPage(async (url, options) => {
-        requests.push({ url, payload: JSON.parse(options.body) });
+        requests.push({ url, payload: JSON.parse(options.body), csrf: options.headers['X-CSRF-TOKEN'] });
         return { ok: true, json: async () => url === '/verify' ? { verified: true } : { status: 'Código enviado.' } };
     });
 
@@ -313,6 +331,7 @@ test('only confirmed email hides verification controls and changing address requ
     assert.equal(page.status.textContent, 'Código enviado.');
     assert.equal(page.resendStatus.textContent, 'Puedes solicitar otro código en 300 segundos.');
     assert.equal(page.submit.disabled, true);
+    page.csrf.value = 'rotated-csrf';
     page.code.value = '123456';
     await page.verify.listeners.click();
     assert.equal(page.controls.hidden, true);
@@ -320,8 +339,8 @@ test('only confirmed email hides verification controls and changing address requ
     assert.match(page.status.textContent, /Correo verificado/);
     assert.equal(page.submit.disabled, false);
     assert.deepEqual(requests, [
-        { url: '/issue', payload: { email: 'guest@example.com' } },
-        { url: '/verify', payload: { email: 'guest@example.com', code: '123456' } },
+        { url: '/issue', payload: { email: 'guest@example.com' }, csrf: 'csrf' },
+        { url: '/verify', payload: { email: 'guest@example.com', code: '123456' }, csrf: 'rotated-csrf' },
     ]);
 
     page.email.listeners.input();
@@ -341,7 +360,7 @@ test('only confirmed email hides verification controls and changing address requ
     page.code.value = '654321';
     await page.verify.listeners.click();
     assert.equal(page.controls.hidden, true);
-    assert.deepEqual(requests.at(-1), { url: '/verify', payload: { email: 'other@example.com', code: '654321' } });
+    assert.deepEqual(requests.at(-1), { url: '/verify', payload: { email: 'other@example.com', code: '654321' }, csrf: 'rotated-csrf' });
     page.email.value = 'autofill@example.com';
     page.email.listeners.change();
     assert.equal(page.controls.hidden, false);
@@ -521,6 +540,9 @@ test('changing professional refreshes offered services without submitting or ret
         querySelector(selector) { return selector === '[name="service_id"]' ? serviceField : selector === '[data-slot-submit]' ? submit : null; },
     });
     const document = {
+        listeners: {},
+        addEventListener(name, listener) { this.listeners[name] = listener; },
+        dispatchEvent(event) { this.listeners[event.type]?.(event); },
         querySelector(selector) { return ({ '[data-availability]': filters, '[data-public-booking]': booking,
             '[data-slot-list]': slots, '[data-slot-status]': status, '[data-selected-slot]': selected })[selector] ?? null; },
         querySelectorAll(selector) { return selector === '[data-availability]' ? [filters] : []; },
@@ -597,7 +619,12 @@ test('verified accounts keep their existing code-free path and still need availa
             dataset: { emailVerified: 'true', availabilityReady: ready },
             querySelector: (selector) => selector === '[data-slot-submit]' ? submit : null,
         });
-        initializePublicBooking({ querySelectorAll: (selector) => selector === '[data-public-booking]' ? [form] : [] });
+        const document = {
+            listeners: {},
+            addEventListener(name, listener) { this.listeners[name] = listener; },
+            querySelectorAll: (selector) => selector === '[data-public-booking]' ? [form] : [],
+        };
+        initializePublicBooking(document);
         assert.equal(submit.disabled, ready !== 'true');
     }
 });
