@@ -17,8 +17,10 @@ class LandingPageTest extends TestCase
         $response = $this->get('/');
 
         $response->assertOk()
-            ->assertSee('Lleva tu barbería al')
-            ->assertSee('siguiente nivel')
+            ->assertSee('Tú perfeccionas el estilo.')
+            ->assertSee('Nosotros, la gestión.')
+            ->assertSee('Tus citas, tu equipo y tus clientes.')
+            ->assertSee('en un solo lugar.')
             ->assertSee('Agenda inteligente')
             ->assertSee('Cómo funciona')
             ->assertSee('data-landing-menu-auth', false)
