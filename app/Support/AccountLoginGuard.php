@@ -15,7 +15,9 @@ final class AccountLoginGuard
 
     public function lockedUser(string $email): ?User
     {
-        $user = User::query()->where('email', $email)->first();
+        $query = User::query();
+        AccountEmail::whereMatches($query, $email);
+        $user = $query->first();
 
         return $user !== null && $this->isLocked($user) ? $user : null;
     }
@@ -30,7 +32,9 @@ final class AccountLoginGuard
     public function recordFailedAttempt(string $email): void
     {
         $lockEvent = DB::transaction(function () use ($email): ?array {
-            $user = User::query()->where('email', $email)->lockForUpdate()->first();
+            $query = User::query();
+            AccountEmail::whereMatches($query, $email);
+            $user = $query->lockForUpdate()->first();
 
             if ($user === null) {
                 return null;

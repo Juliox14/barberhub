@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\User;
+use App\Support\AccountEmail;
 use App\Support\AccountLoginGuard;
 use App\Support\SecurityAuditLogger;
 use App\Support\SingleDeviceSession;
@@ -19,6 +20,10 @@ class LoginRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->session()->forget([SingleDeviceSession::PENDING_KEY, TwoFactorLogin::PENDING_KEY, TwoFactorLogin::VERIFIED_KEY]);
+
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => AccountEmail::normalize($this->input('email'))]);
+        }
     }
 
     /**

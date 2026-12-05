@@ -16,7 +16,9 @@ final class SingleDeviceSession
 
     public function verifyCredentials(string $email, string $password): ?User
     {
-        $user = User::query()->where('email', $email)->first();
+        $query = User::query();
+        AccountEmail::whereMatches($query, $email);
+        $user = $query->first();
 
         return $user !== null && Hash::check($password, $user->password) ? $user : null;
     }
