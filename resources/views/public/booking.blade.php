@@ -2,7 +2,7 @@
 /** @var \App\Models\Service|null $service */
 $preview = $preview ?? false;
 $bookingPrice = $service
-    ? (($anyBarber && isset($service->price_from)) ? 'Desde '.$service->price_from : $service->effective_price)
+    ? (($anyBarber && isset($service->price_from)) ? 'Desde $'.$service->price_from : '$'.$service->effective_price)
     : '—';
 @endphp
 
@@ -69,18 +69,19 @@ $bookingPrice = $service
                     </header>
                     <fieldset data-service-fieldset @disabled($barberId===null)>
                         <legend class="sr-only">Servicios disponibles</legend>
-                        <div data-service-list>
+                        <div data-service-list aria-busy="false">
                             @foreach ($serviceGroups as $group)
                             <h3 class="mb-2">{{ $group['name'] }}</h3>
                             @foreach ($group['services'] as $item)
                             <label class="bh-public-choice bh-public-service">
                                 <input type="radio" name="service_id" value="{{ $item->id }}" data-service-name="{{ $item->name }}" data-service-price="{{ $item->effective_price }}" @if ($anyBarber && isset($item->price_from)) data-service-price-from="{{ $item->price_from }}" @endif data-service-duration="{{ $item->duration_minutes }}" @checked($service?->id === $item->id) required>
                                 <span class="bh-public-service__details"><strong>{{ $item->name }}</strong>@if ($item->description)<small>{{ $item->description }}</small>@endif<small>{{ $item->duration_minutes }} min</small></span>
-                                <span class="bh-public-service__price">@if ($anyBarber && isset($item->price_from))Desde {{ $item->price_from }}@else{{ $item->effective_price }}@endif</span>
+                                <span class="bh-public-service__price">@if ($anyBarber && isset($item->price_from))Desde ${{ $item->price_from }}@else${{ $item->effective_price }}@endif</span>
                             </label>
                             @endforeach
                             @endforeach
                         </div>
+                        <p data-service-loading class="sr-only" role="status" aria-live="polite" hidden></p>
                         <p data-service-status role="status" @if ($barberId !==null && $services->isNotEmpty()) hidden @endif>{{ $barberId !== null ? 'No hay servicios disponibles para esta selección.' : 'Selecciona un profesional para ver sus servicios.' }}</p>
                     </fieldset>
                 </section>
@@ -117,7 +118,7 @@ $bookingPrice = $service
                                 @foreach ($slots as $slot)
                                 <label class="bh-public-choice">
                                     <input type="radio" name="slot" form="public-booking-form" value="{{ $slot['barber_id'] }}|{{ $slot['starts_at'] }}" @if (isset($slot['price'])) data-price="{{ $slot['price'] }}" @endif @checked(old('slot')===$slot['barber_id'].'|'.$slot['starts_at']) required>
-                                    <span><strong>{{ substr($slot['starts_at'], 11) }}</strong><small>{{ $slot['barber_name'] }}</small>@if (isset($slot['price']))<small>{{ $slot['price'] }}</small>@endif</span>
+                                    <span><strong>{{ substr($slot['starts_at'], 11) }}</strong><small>{{ $slot['barber_name'] }}</small>@if (isset($slot['price']))<small>${{ $slot['price'] }}</small>@endif</span>
                                 </label>
                                 @endforeach
                             </div>

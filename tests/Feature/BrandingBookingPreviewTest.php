@@ -108,7 +108,7 @@ class BrandingBookingPreviewTest extends TestCase
         $this->assertStringContainsString('name="barber_id" value="any" checked', $document);
         $this->assertStringContainsString('Cualquiera', $document);
         $this->assertStringContainsString('Corte de muestra', $document);
-        $this->assertStringContainsString('Desde 42.00', $document);
+        $this->assertStringContainsString('Desde $42.00', $document);
         $this->assertStringContainsString('data-service-price-from="42.00"', $document);
         $this->assertStringNotContainsString($inactiveService->name, $document);
     }

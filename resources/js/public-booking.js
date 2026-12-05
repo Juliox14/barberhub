@@ -1,5 +1,9 @@
 import { initializeBookingWizard } from './public-booking-wizard.js';
 
+export function formatBookingPrice(value) {
+    return value === undefined || value === null || value === '' || value === '—' ? '—' : `$${value}`;
+}
+
 export async function requestVerification(url, payload, csrfToken, fetchImplementation = fetch) {
     const response = await fetchImplementation(url, {
         method: 'POST',
@@ -270,7 +274,11 @@ function initializeAvailability(document, fetchImplementation) {
             const preview = {
                 service: service?.dataset.serviceName ?? 'Elige un servicio',
                 duration: service ? `${service.dataset.serviceDuration} min` : '—',
-                price: slotPrice ?? (minimumPrice ? `Desde ${minimumPrice}` : (service?.dataset.servicePrice ?? '—')),
+                price: slotPrice !== undefined && slotPrice !== null && slotPrice !== ''
+                    ? formatBookingPrice(slotPrice)
+                    : minimumPrice !== undefined && minimumPrice !== null && minimumPrice !== ''
+                        ? `Desde ${formatBookingPrice(minimumPrice)}`
+                        : formatBookingPrice(service?.dataset.servicePrice),
                 date: date ? date.split('-').reverse().join('/') : 'Elige una fecha',
                 time: time ?? 'Elige un horario',
                 barber: barber ?? 'Profesional pendiente',
@@ -313,7 +321,7 @@ function initializeAvailability(document, fetchImplementation) {
                 input.type = 'radio';
                 input.name = 'slot';
                 input.value = `${slot.barber_id}|${slot.starts_at}`;
-                if (slot.price) input.dataset.price = slot.price;
+                if (slot.price !== undefined && slot.price !== null && slot.price !== '') input.dataset.price = slot.price;
                 input.required = true;
                 input.setAttribute('form', 'public-booking-form');
                 const details = document.createElement('span');
@@ -322,6 +330,11 @@ function initializeAvailability(document, fetchImplementation) {
                 const barber = document.createElement('small');
                 barber.textContent = slot.barber_name;
                 details.append(time, barber);
+                if (slot.price !== undefined && slot.price !== null && slot.price !== '') {
+                    const price = document.createElement('small');
+                    price.textContent = formatBookingPrice(slot.price);
+                    details.append(price);
+                }
                 label.append(input, details);
                 list.append(label);
             });
@@ -368,7 +381,16 @@ function initializeAvailability(document, fetchImplementation) {
             const slotPanel = filters.querySelector('[data-step-panel="3"]');
             const serviceInput = form.querySelector('[name="service_id"]');
             const barberId = selectedProfessional();
-            if (serviceList) serviceList.replaceChildren();
+            if (serviceList) {
+                serviceList.replaceChildren();
+                serviceList.setAttribute('aria-busy', 'false');
+            }
+            if (serviceStatus) serviceStatus.hidden = false;
+            const serviceLoading = filters.querySelector('[data-service-loading]');
+            if (serviceLoading) {
+                serviceLoading.hidden = true;
+                serviceLoading.textContent = '';
+            }
             calendarRevision++;
             calendarController?.abort();
             calendarDays = new Map();
@@ -389,9 +411,29 @@ function initializeAvailability(document, fetchImplementation) {
                 }
                 return;
             }
-            if (serviceStatus) {
-                serviceStatus.hidden = false;
-                serviceStatus.textContent = 'Cargando servicios disponibles…';
+            if (serviceList) {
+                serviceList.setAttribute('aria-busy', 'true');
+                for (let index = 0; index < 3; index++) {
+                    const skeleton = document.createElement('div');
+                    skeleton.className = 'bh-public-service-skeleton';
+                    skeleton.setAttribute('aria-hidden', 'true');
+                    const details = document.createElement('span');
+                    details.className = 'bh-public-service-skeleton__details';
+                    const name = document.createElement('span');
+                    const duration = document.createElement('span');
+                    name.className = 'bh-public-service-skeleton__line';
+                    duration.className = 'bh-public-service-skeleton__line bh-public-service-skeleton__line--short';
+                    details.append(name, duration);
+                    const price = document.createElement('span');
+                    price.className = 'bh-public-service-skeleton__price';
+                    skeleton.append(details, price);
+                    serviceList.append(skeleton);
+                }
+            }
+            if (serviceStatus) serviceStatus.hidden = true;
+            if (serviceLoading) {
+                serviceLoading.hidden = false;
+                serviceLoading.textContent = 'Cargando servicios disponibles…';
             }
             const requestController = new AbortController();
             servicesController = requestController;
@@ -406,6 +448,9 @@ function initializeAvailability(document, fetchImplementation) {
                 const result = await response.json();
                 if (!Array.isArray(result.services)) throw new Error('La respuesta de servicios no es válida. Intenta nuevamente.');
                 if (current !== servicesRevision) return;
+                if (serviceList) serviceList.replaceChildren();
+                if (serviceList) serviceList.setAttribute('aria-busy', 'false');
+                if (serviceLoading) serviceLoading.hidden = true;
                 const groups = [];
                 const groupsByCategory = new Map();
                 result.services.forEach((service) => {
@@ -436,7 +481,7 @@ function initializeAvailability(document, fetchImplementation) {
                         input.required = true;
                         input.dataset.serviceName = service.name;
                         input.dataset.servicePrice = service.price;
-                        if (service.price_from) input.dataset.servicePriceFrom = service.price_from;
+                        if (service.price_from !== undefined && service.price_from !== null && service.price_from !== '') input.dataset.servicePriceFrom = service.price_from;
                         input.dataset.serviceDuration = String(service.duration_minutes);
                         const details = document.createElement('span');
                         details.className = 'bh-public-service__details';
@@ -453,7 +498,9 @@ function initializeAvailability(document, fetchImplementation) {
                         details.append(duration);
                         const price = document.createElement('span');
                         price.className = 'bh-public-service__price';
-                        price.textContent = service.price_from ? `Desde ${service.price_from}` : service.price;
+                        price.textContent = service.price_from !== undefined && service.price_from !== null && service.price_from !== ''
+                            ? `Desde ${formatBookingPrice(service.price_from)}`
+                            : formatBookingPrice(service.price);
                         label.append(input, details, price);
                         serviceList.append(label);
                     });
@@ -465,6 +512,11 @@ function initializeAvailability(document, fetchImplementation) {
                 }
             } catch (error) {
                 if (current !== servicesRevision || requestController.signal.aborted) return;
+                if (serviceList) {
+                    serviceList.replaceChildren();
+                    serviceList.setAttribute('aria-busy', 'false');
+                }
+                if (serviceLoading) serviceLoading.hidden = true;
                 if (serviceStatus) {
                     serviceStatus.hidden = false;
                     serviceStatus.textContent = error.message || 'No pudimos consultar los servicios. Intenta nuevamente.';

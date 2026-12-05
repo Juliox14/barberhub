@@ -69,7 +69,7 @@ test('professional changes render category groups safely and keep uncategorized 
     assert.deepEqual(serviceList.children.filter((node) => node.tagName === 'h3').map((node) => node.className), ['mb-2', 'mb-2']);
     assert.equal(serviceList.children[1].children[0].name, 'service_id');
     assert.equal(serviceList.children[1].children[0].value, '11');
-    assert.equal(serviceList.children[1].children[2].textContent, 'Desde 180.00');
+    assert.equal(serviceList.children[1].children[2].textContent, 'Desde $180.00');
     assert.equal(serviceFieldset.disabled, false);
     assert.equal(serviceStatus.hidden, true);
     assert.equal(serviceInput.value, '');
@@ -208,8 +208,8 @@ test('changing filters updates the actual form, clears stale slots and keeps con
     assert.equal(firstDateButton.children[0].textContent, 'lun');
     assert.equal(firstDateButton.children[1].textContent, '05');
     assert.equal(preview.service.textContent, 'Corte clásico');
-    assert.equal(preview.price.textContent, '250.00');
-    assert.equal(mobilePrice.textContent, '250.00');
+    assert.equal(preview.price.textContent, '$250.00');
+    assert.equal(mobilePrice.textContent, '$250.00');
     assert.equal(preview.duration.textContent, '45 min');
     assert.equal(preview.date.textContent, '05/10/2026');
     assert.equal(preview.time.textContent, 'Elige un horario');
@@ -254,8 +254,8 @@ test('changing filters updates the actual form, clears stale slots and keeps con
     await root.listeners.change({ target: { name: 'service_id' } });
     assert.equal(serviceField.value, '3');
     assert.equal(preview.service.textContent, 'Barba');
-    assert.equal(preview.price.textContent, '180.00');
-    assert.equal(mobilePrice.textContent, '180.00');
+    assert.equal(preview.price.textContent, '$180.00');
+    assert.equal(mobilePrice.textContent, '$180.00');
     assert.equal(preview.time.textContent, 'Elige un horario');
     assert.equal(preview.barber.textContent, 'Profesional pendiente');
     assert.equal(booking.querySelector('[name="name"]').value, 'Sin perder mis datos');
