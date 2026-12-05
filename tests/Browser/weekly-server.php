@@ -59,6 +59,10 @@ if (in_array('--seed', $argv ?? [], true)) {
     foreach (['First test barber', 'Second test barber'] as $name) {
         $barber = Barber::factory()->for($shop)->create(['display_name' => $name]);
         $barber->services()->syncWithoutDetaching([$service->id]);
+        if (in_array('--booking-personalization', $argv ?? [], true) && $name === 'Second test barber') {
+            $secondBarberService = Service::factory()->for($shop)->create(['name' => 'Second barber only service', 'price' => 85, 'duration_minutes' => 45]);
+            $barber->services()->syncWithoutDetaching([$secondBarberService->id]);
+        }
         if ($name === 'First test barber') {
             BarberAvailability::factory()->for($barber)->create(['weekday' => 1, 'starts_at' => '09:00', 'ends_at' => '18:00']);
             BarberAvailability::factory()->for($barber)->create(['weekday' => 2, 'active' => false]);
