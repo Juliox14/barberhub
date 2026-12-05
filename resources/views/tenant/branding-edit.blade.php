@@ -8,6 +8,7 @@
             'accentForeground' => $branding['accent_foreground'],
             'surface' => $branding['surface'],
             'description' => (string) ($barbershop->brand_description ?? ''),
+            'bookingHeading' => $branding['booking_heading'],
             'shopName' => (string) $barbershop->name,
             'logoUrl' => $barbershop->brand_logo_path ? route('tenant.branding.asset', [$barbershop, 'logo']) : null,
             'coverUrl' => $barbershop->brand_cover_path ? route('tenant.branding.asset', [$barbershop, 'cover']) : null,
@@ -19,6 +20,7 @@
             'primary' => old('brand_primary_color', $initialBranding['primary']),
             'accent' => old('brand_accent_color', $initialBranding['accent']),
             'description' => old('brand_description', $initialBranding['description']),
+            'bookingHeading' => old('booking_heading', $initialBranding['bookingHeading']),
         ];
         foreach ($locationFields as $field) {
             $draftValues[$field] = old($field, $initialBranding[$field]);
@@ -69,7 +71,6 @@
                     <div class="grid gap-4 sm:grid-cols-2">
                         @foreach ([
                             'primary' => ['Color principal', 'brand_primary_color'],
-                            'accent' => ['Color de acento', 'brand_accent_color'],
                         ] as $color => [$label, $field])
                             <div class="min-w-0">
                                 <label for="{{ $field }}" class="mb-2 block text-sm font-semibold text-barvelio-muted">{{ $label }}</label>
@@ -108,8 +109,12 @@
                     </div>
                 </details>
 
-                <details class="bh-branding-editor__section" @if ($errors->has('brand_description')) open @endif>
-                    <summary><span><span class="bh-branding-editor__eyebrow">03 · Presentación</span><strong>Cuéntales quién eres</strong></span><span class="bh-branding-editor__summary-hint">Hasta 1000 caracteres</span></summary>
+                <details class="bh-branding-editor__section" @if ($errors->hasAny(['brand_description', 'booking_heading'])) open @endif>
+                    <summary><span><span class="bh-branding-editor__eyebrow">03 · Presentación</span><strong>Cuéntales quién eres</strong></span><span class="bh-branding-editor__summary-hint">Título y descripción</span></summary>
+                    <label for="booking_heading" class="mb-2 mt-4 block text-sm font-semibold text-barvelio-muted">Título principal del banner</label>
+                    <input id="booking_heading" name="booking_heading" type="text" maxlength="120" value="{{ $draftValues['bookingHeading'] }}" x-on:input="setBookingHeading($event.target.value)" aria-describedby="booking_heading-help @error('booking_heading')booking_heading-error @enderror" class="block min-h-12 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">
+                    <p id="booking_heading-help" class="mt-1 text-xs text-barvelio-subtle">Texto sencillo, hasta 120 caracteres.</p>
+                    @error('booking_heading')<p id="booking_heading-error" class="mt-1 text-sm text-rose-300">{{ $message }}</p>@enderror
                     <label for="brand_description" class="mb-2 mt-4 block text-sm font-semibold text-barvelio-muted">Descripción breve</label>
                     <textarea id="brand_description" name="brand_description" rows="3" maxlength="1000" x-ref="description" x-on:input="setPresentation($event.target.value)" class="block w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold">{{ $draftValues['description'] }}</textarea>
                     @error('brand_description')<p class="mt-1 text-sm text-rose-300">{{ $message }}</p>@enderror

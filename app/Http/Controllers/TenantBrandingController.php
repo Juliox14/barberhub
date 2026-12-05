@@ -51,16 +51,17 @@ final class TenantBrandingController extends Controller
 
         $validated = $request->validate(array_merge([
             'brand_primary_color' => ['required', 'regex:/\A#[0-9A-Fa-f]{6}\z/'],
-            'brand_accent_color' => ['required', 'regex:/\A#[0-9A-Fa-f]{6}\z/'],
+            'brand_accent_color' => ['sometimes', 'nullable', 'regex:/\A#[0-9A-Fa-f]{6}\z/'],
             'brand_description' => ['nullable', 'string', 'max:1000'],
+            'booking_heading' => ['sometimes', 'required', 'string', 'max:120'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
             'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096'],
         ], BarbershopLocation::rules()), [
             'brand_primary_color.required' => 'El color principal es obligatorio.',
             'brand_primary_color.regex' => 'El color principal debe usar el formato #RRGGBB.',
-            'brand_accent_color.required' => 'El color de acento es obligatorio.',
             'brand_accent_color.regex' => 'El color de acento debe usar el formato #RRGGBB.',
             'brand_description.max' => 'La descripción no puede superar los 1000 caracteres.',
+            'booking_heading.max' => 'El título no puede superar los 120 caracteres.',
             'logo' => 'El logo debe ser una imagen PNG, JPEG o WebP válida de máximo 2 MB y 4096 × 4096 px.',
             'cover' => 'La portada debe ser una imagen PNG, JPEG o WebP válida de máximo 5 MB y 4096 × 4096 px.',
         ]);
@@ -89,14 +90,23 @@ final class TenantBrandingController extends Controller
                 $newPaths[$asset] = $storedPath;
             }
 
-            $barbershop->update([
+            $brandingFields = [
                 'brand_primary_color' => strtoupper($validated['brand_primary_color']),
-                'brand_accent_color' => strtoupper($validated['brand_accent_color']),
                 'brand_description' => $validated['brand_description'] ?? null,
                 'brand_logo_path' => $newPaths['logo'] ?? $barbershop->brand_logo_path,
                 'brand_cover_path' => $newPaths['cover'] ?? $barbershop->brand_cover_path,
                 ...$locationFields,
-            ]);
+            ];
+            if (array_key_exists('brand_accent_color', $validated)) {
+                $brandingFields['brand_accent_color'] = $validated['brand_accent_color'] === null
+                    ? null
+                    : strtoupper($validated['brand_accent_color']);
+            }
+            if (array_key_exists('booking_heading', $validated)) {
+                $brandingFields['booking_heading'] = $validated['booking_heading'];
+            }
+
+            $barbershop->update($brandingFields);
         } catch (Throwable $exception) {
             foreach ($newPaths as $newPath) {
                 $disk->delete($newPath);

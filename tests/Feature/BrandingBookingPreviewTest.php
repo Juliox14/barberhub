@@ -32,6 +32,30 @@ class BrandingBookingPreviewTest extends TestCase
         $this->assertStringNotContainsString('data-issue-url=', $document);
     }
 
+    public function test_preview_uses_the_persisted_plain_text_heading_and_escapes_markup(): void
+    {
+        $this->withoutVite();
+        $barbershop = Barbershop::factory()->create([
+            'booking_heading' => '<img src=x onerror=alert(1)> Reserva ya',
+        ]);
+
+        $document = $this->app->make(BrandingBookingPreview::class)->render($barbershop);
+
+        $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt; Reserva ya', $document);
+        $this->assertStringNotContainsString('<img src=x onerror=alert(1)>', $document);
+        $this->assertStringNotContainsString('Tu próxima cita,', $document);
+    }
+
+    public function test_preview_uses_the_default_booking_heading_for_existing_shops(): void
+    {
+        $this->withoutVite();
+        $barbershop = Barbershop::factory()->create();
+
+        $document = $this->app->make(BrandingBookingPreview::class)->render($barbershop);
+
+        $this->assertStringContainsString('Tu próxima cita, a tu manera.', $document);
+    }
+
     public function test_preview_shows_only_the_first_booking_step_and_safe_location_details(): void
     {
         $this->withoutVite();

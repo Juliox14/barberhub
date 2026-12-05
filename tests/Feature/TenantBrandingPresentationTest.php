@@ -59,6 +59,23 @@ class TenantBrandingPresentationTest extends TestCase
         $this->assertStringContainsString('images/logo.png', $response->getContent());
     }
 
+    public function test_editor_exposes_plain_text_heading_editor_and_matches_saved_booking_preview(): void
+    {
+        $this->withoutVite();
+        $barbershop = Barbershop::factory()->create(['booking_heading' => 'Tu visita empieza aquí']);
+        $owner = $this->createMember($barbershop, Membership::ROLE_OWNER);
+
+        $response = $this->actingAs($owner)->get(route('tenant.branding.edit', $barbershop, false));
+
+        $response->assertOk()
+            ->assertSee('name="booking_heading"', false)
+            ->assertSee('maxlength="120"', false)
+            ->assertSee('value="Tu visita empieza aquí"', false)
+            ->assertSee('data-branding-preview-heading', false)
+            ->assertSee('Tu visita empieza aquí')
+            ->assertDontSee('name="brand_accent_color"', false);
+    }
+
     public function test_editor_renders_live_customer_brand_preview_with_escaped_shop_content_and_safe_defaults(): void
     {
         Storage::fake('local');

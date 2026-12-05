@@ -20,6 +20,7 @@ class BarbershopFactory extends Factory
             'slug' => Str::slug($name).'-'.fake()->unique()->numberBetween(1000, 9999),
             'status' => Barbershop::STATUS_ACTIVE,
             'timezone' => 'UTC',
+            'booking_heading' => 'Tu próxima cita, a tu manera.',
         ];
     }
 }

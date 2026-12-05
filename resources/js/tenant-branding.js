@@ -31,8 +31,15 @@ export function createTenantBrandingEditor({
     revokeObjectURL = (url) => URL.revokeObjectURL(url),
     windowObject = root?.ownerDocument?.defaultView ?? globalThis.window,
 }) {
-    const saved = { ...initial };
-    const values = { ...initial, description: drafts.description ?? initial.description };
+    const saved = {
+        ...initial,
+        bookingHeading: initial.bookingHeading ?? 'Tu próxima cita, a tu manera.',
+    };
+    const values = {
+        ...saved,
+        description: drafts.description ?? initial.description,
+        bookingHeading: drafts.bookingHeading ?? saved.bookingHeading,
+    };
     const colorDrafts = {
         primary: drafts.primary ?? initial.primary,
         accent: drafts.accent ?? initial.accent,
@@ -191,6 +198,7 @@ export function createTenantBrandingEditor({
         get dirty() {
             return Object.keys(DEFAULT_COLORS).some((field) => this.colorDrafts[field] !== this.saved[field])
                 || this.values.description !== this.saved.description
+                || this.values.bookingHeading !== this.saved.bookingHeading
                 || LOCATION_FIELDS.some((field) => String(this.values[field] ?? '') !== String(this.saved[field] ?? ''))
                 || Object.values(this.selectedFiles).some((file) => file !== null);
         },
@@ -228,6 +236,10 @@ export function createTenantBrandingEditor({
 
         setPresentation(description) {
             this.values.description = description;
+        },
+
+        setBookingHeading(heading) {
+            this.values.bookingHeading = heading;
         },
 
         setDraft(field, value) {
@@ -343,6 +355,10 @@ export function createTenantBrandingEditor({
                 if (descriptionElement) {
                     descriptionElement.textContent = description;
                 }
+                const bookingHeading = document.querySelector('[data-branding-preview-heading]');
+                if (bookingHeading) {
+                    bookingHeading.textContent = this.values.bookingHeading;
+                }
                 const shopName = document.querySelector('[data-branding-preview-shop-name]');
                 if (shopName) {
                     shopName.textContent = this.values.shopName;
@@ -456,6 +472,10 @@ export function createTenantBrandingEditor({
             const descriptionInput = root?.querySelector('[name="brand_description"]');
             if (descriptionInput) {
                 descriptionInput.value = this.saved.description;
+            }
+            const headingInput = root?.querySelector('[name="booking_heading"]');
+            if (headingInput) {
+                headingInput.value = this.saved.bookingHeading;
             }
             for (const field of LOCATION_FIELDS) {
                 const input = root?.querySelector(`[name="${field}"]`);

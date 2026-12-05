@@ -116,6 +116,9 @@ test('real preview follows unsaved branding, assets and location in desktop and 
     await page.getByLabel('Descripción breve').fill('Cortes con atención personal');
     await page.locator('[name="brand_primary_color"]').fill('#123456');
     await expect(preview.locator('[data-branding-preview-description]')).toHaveText('Cortes con atención personal');
+    await page.getByLabel('Título principal del banner').fill('<img src=x> Reserva aquí');
+    await expect(preview.locator('[data-branding-preview-heading]')).toHaveText('<img src=x> Reserva aquí');
+    await expect(preview.locator('[data-branding-preview-heading] img')).toHaveCount(0);
     await expect.poll(() => page.locator('iframe[data-booking-preview]').first().evaluate((frame) => frame.contentDocument.body.style.getPropertyValue('--bh-brand-primary'))).toBe('#123456');
 
     await page.getByText('Logo y portada', { exact: true }).click();

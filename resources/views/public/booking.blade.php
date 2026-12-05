@@ -8,7 +8,7 @@ $preview = $preview ?? false;
         <section class="bh-public-intro bh-public-intro--editorial" aria-labelledby="booking-heading">
             <div class="bh-public-intro__copy">
                 <p class="bh-public-intro__description" @if ($preview) data-branding-preview-description @endif>{{ $branding['description'] ?: $barbershop->name }}</p>
-                <h1 id="booking-heading">Tu próxima cita,<br><em>a tu manera.</em></h1>
+                <h1 id="booking-heading" @if ($preview) data-branding-preview-heading @endif>{{ $branding['booking_heading'] }}</h1>
                 <p class="bh-public-intro__note">Puedes reservar sin crear una cuenta.</p>
             </div>
             <div class="bh-public-intro__media">

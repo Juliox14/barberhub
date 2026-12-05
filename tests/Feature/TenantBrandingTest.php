@@ -45,6 +45,61 @@ class TenantBrandingTest extends TestCase
         ]);
     }
 
+    public function test_owner_can_save_heading_without_accent_and_legacy_clients_can_still_update_accent(): void
+    {
+        $barbershop = Barbershop::factory()->create([
+            'brand_accent_color' => '#654321',
+        ]);
+        $owner = $this->createMember($barbershop, Membership::ROLE_OWNER);
+
+        $this->actingAs($owner)
+            ->put(route('tenant.branding.update', $barbershop, false), [
+                'brand_primary_color' => '#123456',
+                'booking_heading' => 'Reserva con calma',
+            ])
+            ->assertRedirect(route('tenant.branding.edit', $barbershop, false));
+
+        $this->assertDatabaseHas('barbershops', [
+            'id' => $barbershop->id,
+            'brand_primary_color' => '#123456',
+            'brand_accent_color' => '#654321',
+            'booking_heading' => 'Reserva con calma',
+        ]);
+
+        $this->actingAs($owner)
+            ->put(route('tenant.branding.update', $barbershop, false), [
+                'brand_primary_color' => '#123456',
+                'brand_accent_color' => '#ABCDEF',
+                'booking_heading' => 'Reserva con calma',
+            ])
+            ->assertRedirect(route('tenant.branding.edit', $barbershop, false));
+
+        $this->assertDatabaseHas('barbershops', [
+            'id' => $barbershop->id,
+            'brand_accent_color' => '#ABCDEF',
+        ]);
+    }
+
+    public function test_booking_heading_rejects_non_text_and_values_over_120_characters(): void
+    {
+        $barbershop = Barbershop::factory()->create();
+        $owner = $this->createMember($barbershop, Membership::ROLE_OWNER);
+        $basePayload = ['brand_primary_color' => '#496C35'];
+
+        foreach ([['unexpected' => 'value'], str_repeat('x', 121)] as $heading) {
+            $this->actingAs($owner)
+                ->from(route('tenant.branding.edit', $barbershop, false))
+                ->put(route('tenant.branding.update', $barbershop, false), [...$basePayload, 'booking_heading' => $heading])
+                ->assertRedirect(route('tenant.branding.edit', $barbershop, false))
+                ->assertSessionHasErrors('booking_heading');
+        }
+
+        $this->assertDatabaseHas('barbershops', [
+            'id' => $barbershop->id,
+            'booking_heading' => 'Tu próxima cita, a tu manera.',
+        ]);
+    }
+
     public function test_branding_editor_escapes_description_and_rejects_noncanonical_colors(): void
     {
         $barbershop = Barbershop::factory()->create([

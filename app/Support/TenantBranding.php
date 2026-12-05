@@ -7,7 +7,7 @@ use App\Models\Barbershop;
 final class TenantBranding
 {
     /**
-     * @return array{primary: string, accent: string, primary_foreground: string, accent_foreground: string, surface: string, description: string}
+     * @return array{primary: string, accent: string, primary_foreground: string, accent_foreground: string, surface: string, description: string, booking_heading: string}
      */
     public static function resolve(Barbershop $barbershop): array
     {
@@ -21,6 +21,7 @@ final class TenantBranding
             'accent_foreground' => self::readableForeground($accent),
             'surface' => '#F8F7F4',
             'description' => (string) ($barbershop->brand_description ?? ''),
+            'booking_heading' => (string) ($barbershop->booking_heading ?? 'Tu próxima cita, a tu manera.'),
         ];
     }
 

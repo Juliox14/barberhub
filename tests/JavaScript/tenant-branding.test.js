@@ -9,6 +9,7 @@ const defaults = {
     primaryForeground: '#FFFFFF',
     accentForeground: '#000000',
     description: 'Una barbería cercana',
+    bookingHeading: 'Tu próxima cita, a tu manera.',
     shopName: 'Barbería Aurora',
     logoUrl: null,
     coverUrl: null,
@@ -59,6 +60,19 @@ test('Alpine-reactive color and presentation snapshots update through editor met
         description: 'Presentación reactiva',
     });
     stop();
+});
+
+test('plain-text booking heading drafts are dirty and discard to the saved heading', () => {
+    const { editor } = createEditor();
+    editor.setBookingHeading('<img src=x onerror=alert(1)> Reserva a tu ritmo');
+
+    assert.equal(editor.dirty, true);
+    assert.equal(editor.preview.bookingHeading, '<img src=x onerror=alert(1)> Reserva a tu ritmo');
+
+    editor.discard();
+
+    assert.equal(editor.dirty, false);
+    assert.equal(editor.values.bookingHeading, defaults.bookingHeading);
 });
 
 test('Alpine-reactive viewport snapshots update when preview mode changes', () => {
