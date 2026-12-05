@@ -6,23 +6,60 @@ use App\Models\Barbershop;
 
 final class TenantBranding
 {
+    private const THEME_PALETTES = [
+        'light' => [
+            'surface' => '#F8F7F4',
+            'text' => '#191814',
+            'muted' => '#55534D',
+            'subtle' => '#66635C',
+            'border' => '#77746D',
+        ],
+        'dark' => [
+            'surface' => '#151411',
+            'text' => '#F7F3EB',
+            'muted' => '#D0C9BD',
+            'subtle' => '#C3BCAE',
+            'border' => '#77736B',
+        ],
+    ];
+
     /**
-     * @return array{primary: string, accent: string, primary_foreground: string, accent_foreground: string, surface: string, description: string, booking_heading: string}
+     * @return array{primary: string, accent: string, primary_foreground: string, accent_foreground: string, surface: string, text: string, muted: string, subtle: string, border: string, theme: string, description: string, booking_heading: string}
      */
     public static function resolve(Barbershop $barbershop): array
     {
         $primary = self::canonicalColor($barbershop->brand_primary_color, '#496C35');
         $accent = self::canonicalColor($barbershop->brand_accent_color, '#B8885A');
+        $theme = in_array($barbershop->booking_theme, ['light', 'dark'], true)
+            ? $barbershop->booking_theme
+            : 'light';
+        $palette = self::THEME_PALETTES[$theme];
 
         return [
             'primary' => $primary,
             'accent' => $accent,
             'primary_foreground' => self::readableForeground($primary),
             'accent_foreground' => self::readableForeground($accent),
-            'surface' => '#F8F7F4',
+            ...$palette,
+            'theme' => $theme,
             'description' => (string) ($barbershop->brand_description ?? ''),
             'booking_heading' => (string) ($barbershop->booking_heading ?? 'Tu próxima cita, a tu manera.'),
         ];
+    }
+
+    public static function primaryColorPassesContrast(string $color, string $theme): bool
+    {
+        $palette = self::THEME_PALETTES[$theme] ?? self::THEME_PALETTES['light'];
+
+        return self::contrastRatio($color, $palette['surface']) >= 4.5;
+    }
+
+    public static function readableForeground(string $background): string
+    {
+        $blackContrast = self::contrastRatio('#000000', $background);
+        $whiteContrast = self::contrastRatio('#FFFFFF', $background);
+
+        return $blackContrast >= $whiteContrast ? '#000000' : '#FFFFFF';
     }
 
     private static function canonicalColor(?string $color, string $fallback): string
@@ -32,25 +69,26 @@ final class TenantBranding
             : $fallback;
     }
 
-    private static function readableForeground(string $background): string
+    private static function contrastRatio(string $first, string $second): float
     {
-        $red = hexdec(substr($background, 1, 2)) / 255;
-        $green = hexdec(substr($background, 3, 2)) / 255;
-        $blue = hexdec(substr($background, 5, 2)) / 255;
+        $firstLuminance = self::luminance($first);
+        $secondLuminance = self::luminance($second);
 
-        $luminance = 0.2126 * self::linearize($red)
-            + 0.7152 * self::linearize($green)
-            + 0.0722 * self::linearize($blue);
-        $blackContrast = ($luminance + 0.05) / 0.05;
-        $whiteContrast = 1.05 / ($luminance + 0.05);
-
-        return $blackContrast >= $whiteContrast ? '#000000' : '#FFFFFF';
+        return (max($firstLuminance, $secondLuminance) + 0.05)
+            / (min($firstLuminance, $secondLuminance) + 0.05);
     }
 
-    private static function linearize(float $channel): float
+    private static function luminance(string $color): float
     {
-        return $channel <= 0.04045
+        $channels = [
+            hexdec(substr($color, 1, 2)) / 255,
+            hexdec(substr($color, 3, 2)) / 255,
+            hexdec(substr($color, 5, 2)) / 255,
+        ];
+        [$red, $green, $blue] = array_map(static fn (float $channel): float => $channel <= 0.04045
             ? $channel / 12.92
-            : (($channel + 0.055) / 1.055) ** 2.4;
+            : (($channel + 0.055) / 1.055) ** 2.4, $channels);
+
+        return 0.2126 * $red + 0.7152 * $green + 0.0722 * $blue;
     }
 }

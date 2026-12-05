@@ -43,6 +43,9 @@
     --bh-public-disabled-text: color-mix(in srgb, var(--bh-canvas) 72%, var(--bh-subtle));
     --bh-public-shadow: color-mix(in srgb, var(--bh-canvas) 8%, transparent);
     --bh-public-hover-border: color-mix(in srgb, var(--bh-canvas) 38%, var(--bh-public-border));
+    --bh-public-danger-border: #b91c1c;
+    --bh-public-danger-surface: #fef2f2;
+    --bh-public-danger-text: #991b1b;
     margin: 0;
     background: var(--bh-brand-surface, #f8f7f4);
     color: var(--bh-canvas);
@@ -51,6 +54,11 @@
     font-size: .875rem;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+}
+.bh-public[data-theme="dark"] {
+    --bh-public-danger-border: #f87171;
+    --bh-public-danger-surface: #3b1515;
+    --bh-public-danger-text: #fecaca;
 }
 .bh-public * { box-sizing: border-box; }
 .bh-public [hidden] { display: none !important; }
@@ -229,10 +237,10 @@
 .bh-public-management__footer > *,
 .bh-public-management__footer form,
 .bh-public-management__footer .bh-public-button { width: 100%; }
-.bh-public-management__cancel { border-color: #fecaca; background: #fff7f7; color: #991b1b; }
-.bh-public-management__cancel:hover { border-color: #fca5a5; background: #fef2f2; }
+.bh-public-management__cancel { border-color: var(--bh-public-danger-border); background: var(--bh-public-danger-surface); color: var(--bh-public-danger-text); }
+.bh-public-management__cancel:hover { border-color: var(--bh-public-danger-border); background: color-mix(in srgb, var(--bh-public-danger-surface) 78%, var(--bh-brand-surface)); }
 .bh-public-management__notice { margin: 0 0 1.5rem !important; border-radius: .75rem; padding: .875rem 1rem; background: color-mix(in srgb, var(--bh-brand-primary) 8%, var(--bh-brand-surface)); color: var(--bh-public-outline); font-size: .8125rem; }
-.bh-public-management__error { margin: 0 !important; color: #991b1b; font-size: .8125rem; }
+.bh-public-management__error { margin: 0 !important; color: var(--bh-public-danger-text); font-size: .8125rem; }
 .bh-public-management__dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: clamp(1.25rem, 4vw, 2rem); border: 0; border-radius: 1rem; background: var(--bh-brand-surface); color: var(--bh-canvas); box-shadow: 0 24px 64px rgb(0 0 0 / 20%); overflow-y: auto; }
 .bh-public-management__dialog::backdrop { background: rgb(20 20 19 / 55%); }
 .bh-public-management__dialog p { color: var(--bh-public-muted); }
@@ -245,7 +253,7 @@
 @media (max-width: 420px) {
     .bh-public-management .bh-public-details > div { grid-template-columns: 1fr; gap: .125rem; }
 }
-.bh-public-error { margin-block: 1rem; border: 1px solid #b91c1c; border-radius: .5rem; padding: 1.25rem; background: #fef2f2; color: #991b1b; }
+.bh-public-error { margin-block: 1rem; border: 1px solid var(--bh-public-danger-border); border-radius: .5rem; padding: 1.25rem; background: var(--bh-public-danger-surface); color: var(--bh-public-danger-text); }
 .bh-public-error ul { margin: 0; padding-left: 1.25rem; list-style: disc; }
 .bh-public-details { display: grid; gap: 1rem; margin: 1.75rem 0; }
 .bh-public-details > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--bh-public-border); }
@@ -268,7 +276,7 @@
 .bh-profile-visit-main { min-width: 0; }
 .bh-profile-visit-title { display: block; margin-bottom: .2rem; font-size: .9375rem; font-weight: 600; overflow-wrap: anywhere; }
 .bh-profile-visit-meta { display: block; color: var(--bh-public-muted); font-size: .75rem; }
-.bh-profile-completed { display: inline-flex; margin-right: .5rem; border-radius: .375rem; padding: .125rem .5rem; background: color-mix(in srgb, var(--bh-brand-primary) 12%, white); color: var(--bh-brand-primary); font-size: .6875rem; font-weight: 600; vertical-align: .1rem; }
+.bh-profile-completed { display: inline-flex; margin-right: .5rem; border-radius: .375rem; padding: .125rem .5rem; background: color-mix(in srgb, var(--bh-brand-primary) 12%, var(--bh-brand-surface)); color: var(--bh-brand-primary); font-size: .6875rem; font-weight: 600; vertical-align: .1rem; }
 .bh-profile-action { justify-self: end; color: var(--bh-public-outline); font-size: .75rem; font-weight: 500; text-underline-offset: .2em; white-space: nowrap; }
 .bh-profile-empty, .bh-profile-reminder-copy { margin: 0; color: var(--bh-public-muted); font-size: .8125rem; }
 .bh-profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }

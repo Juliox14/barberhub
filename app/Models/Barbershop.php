@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'brand_accent_color',
     'brand_description',
     'booking_heading',
+    'booking_theme',
     'brand_logo_path',
     'brand_cover_path',
     'country_code',
@@ -36,6 +37,7 @@ class Barbershop extends Model
     protected $attributes = [
         'barbers_can_edit_service_prices' => false,
         'booking_heading' => 'Tu próxima cita, a tu manera.',
+        'booking_theme' => 'light',
     ];
 
     /**

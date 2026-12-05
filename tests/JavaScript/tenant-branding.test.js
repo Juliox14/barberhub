@@ -149,6 +149,24 @@ test('Alpine-reactive reset and discard snapshots reflect current draft and rest
     stop();
 });
 
+test('theme drafts mark dirty, reject insufficient primary contrast, and restore when discarded', () => {
+    const { editor } = createEditor();
+    editor.setColor('primary', '#808080');
+    assert.equal(editor.canSave, false);
+    assert.match(editor.colorError, /WCAG AA/);
+
+    editor.setTheme('dark');
+    assert.equal(editor.values.theme, 'dark');
+    assert.equal(editor.dirty, true);
+    assert.equal(editor.canSave, true);
+
+    editor.setTheme('light');
+    assert.equal(editor.canSave, false);
+    editor.discard();
+    assert.equal(editor.values.theme, 'light');
+    assert.equal(editor.dirty, false);
+});
+
 test('derives readable contrast for light and dark brand backgrounds', () => {
     assert.equal(readableForeground('#F5F5F5'), '#000000');
     assert.equal(readableForeground('#123456'), '#FFFFFF');

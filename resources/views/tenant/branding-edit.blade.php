@@ -9,6 +9,7 @@
             'surface' => $branding['surface'],
             'description' => (string) ($barbershop->brand_description ?? ''),
             'bookingHeading' => $branding['booking_heading'],
+            'theme' => $branding['theme'],
             'shopName' => (string) $barbershop->name,
             'logoUrl' => $barbershop->brand_logo_path ? route('tenant.branding.asset', [$barbershop, 'logo']) : null,
             'coverUrl' => $barbershop->brand_cover_path ? route('tenant.branding.asset', [$barbershop, 'cover']) : null,
@@ -21,6 +22,7 @@
             'accent' => old('brand_accent_color', $initialBranding['accent']),
             'description' => old('brand_description', $initialBranding['description']),
             'bookingHeading' => old('booking_heading', $initialBranding['bookingHeading']),
+            'theme' => old('booking_theme', $initialBranding['theme']),
         ];
         foreach ($locationFields as $field) {
             $draftValues[$field] = old($field, $initialBranding[$field]);
@@ -50,7 +52,7 @@
             data-initial="{{ $encodeForAttribute($initialBranding) }}"
             data-drafts="{{ $encodeForAttribute($draftValues) }}"
             data-location-preview-url="{{ route('tenant.branding.location-preview', $barbershop) }}"
-            x-on:submit="allowSubmit = true"
+            x-on:submit="if (!canSave) { $event.preventDefault(); statusMessage = colorError || 'Revisa el modo de color.'; statusType = 'alert'; } else { allowSubmit = true; }"
         >
             @csrf
             @method('PUT')
@@ -83,7 +85,19 @@
                             </div>
                         @endforeach
                     </div>
+                    <p x-show="colorError" x-text="colorError" role="alert" class="mt-3 text-sm text-rose-300"></p>
                     <button type="button" x-on:click="resetColors()" class="mt-4 inline-flex min-h-10 items-center rounded-lg border border-barvelio-border px-3 py-2 text-sm font-semibold text-barvelio-ivory hover:bg-barvelio-surface-muted">Restablecer colores predeterminados</button>
+                    <fieldset class="mt-5">
+                        <legend class="mb-2 text-sm font-semibold text-barvelio-muted">Modo de la página pública</legend>
+                        <div class="flex flex-wrap gap-3">
+                            @foreach (['light' => 'Claro', 'dark' => 'Oscuro'] as $theme => $label)
+                                <label class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-barvelio-border px-3 text-sm text-barvelio-ivory">
+                                    <input type="radio" name="booking_theme" value="{{ $theme }}" x-model="values.theme" x-on:change="setTheme($event.target.value)">
+                                    {{ $label }}
+                                </label>
+                            @endforeach
+                        </div>
+                    </fieldset>
                 </section>
 
                 <details class="bh-branding-editor__section" @if ($errors->hasAny(['logo', 'cover'])) open @endif>

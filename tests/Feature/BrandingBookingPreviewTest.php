@@ -46,6 +46,22 @@ class BrandingBookingPreviewTest extends TestCase
         $this->assertStringNotContainsString('Tu próxima cita,', $document);
     }
 
+    public function test_preview_uses_the_persisted_booking_theme_and_matching_accessible_palette(): void
+    {
+        $this->withoutVite();
+        $barbershop = Barbershop::factory()->create([
+            'booking_theme' => 'dark',
+            'brand_primary_color' => '#777777',
+        ]);
+
+        $document = $this->app->make(BrandingBookingPreview::class)->render($barbershop);
+
+        $this->assertStringContainsString('data-theme="dark"', $document);
+        $this->assertStringContainsString('--bh-brand-surface: #151411', $document);
+        $this->assertStringContainsString('--bh-canvas: #F7F3EB', $document);
+        $this->assertStringContainsString('--bh-brand-primary: #777777', $document);
+    }
+
     public function test_preview_uses_the_default_booking_heading_for_existing_shops(): void
     {
         $this->withoutVite();

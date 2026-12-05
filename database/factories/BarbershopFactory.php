@@ -21,6 +21,7 @@ class BarbershopFactory extends Factory
             'status' => Barbershop::STATUS_ACTIVE,
             'timezone' => 'UTC',
             'booking_heading' => 'Tu próxima cita, a tu manera.',
+            'booking_theme' => 'light',
         ];
     }
 }

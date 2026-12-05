@@ -1,9 +1,30 @@
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 const DEFAULT_COLORS = { primary: '#496C35', accent: '#B8885A' };
 const LOCATION_FIELDS = ['country_code', 'region', 'city', 'street_address', 'latitude', 'longitude', 'google_maps_embed_url'];
+const THEME_PALETTES = {
+    light: { surface: '#F8F7F4', text: '#191814', muted: '#55534D', subtle: '#66635C', border: '#77746D' },
+    dark: { surface: '#151411', text: '#F7F3EB', muted: '#D0C9BD', subtle: '#C3BCAE', border: '#77736B' },
+};
 
 function canonicalColor(color) {
     return typeof color === 'string' && COLOR_PATTERN.test(color) ? color.toUpperCase() : null;
+}
+
+function luminance(color) {
+    const channels = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255);
+    const [red, green, blue] = channels.map((channel) => channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4);
+
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function primaryPassesContrast(color, theme) {
+    const surface = THEME_PALETTES[theme]?.surface ?? THEME_PALETTES.light.surface;
+    const ratio = (Math.max(luminance(color), luminance(surface)) + 0.05)
+        / (Math.min(luminance(color), luminance(surface)) + 0.05);
+
+    return ratio >= 4.5;
 }
 
 export function readableForeground(color) {
@@ -12,13 +33,9 @@ export function readableForeground(color) {
         return '#000000';
     }
 
-    const channels = [1, 3, 5].map((offset) => Number.parseInt(canonical.slice(offset, offset + 2), 16) / 255);
-    const [red, green, blue] = channels.map((channel) => channel <= 0.04045
-        ? channel / 12.92
-        : ((channel + 0.055) / 1.055) ** 2.4);
-    const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    const blackContrast = (luminance + 0.05) / 0.05;
-    const whiteContrast = 1.05 / (luminance + 0.05);
+    const backgroundLuminance = luminance(canonical);
+    const blackContrast = (backgroundLuminance + 0.05) / 0.05;
+    const whiteContrast = 1.05 / (backgroundLuminance + 0.05);
 
     return blackContrast >= whiteContrast ? '#000000' : '#FFFFFF';
 }
@@ -34,11 +51,13 @@ export function createTenantBrandingEditor({
     const saved = {
         ...initial,
         bookingHeading: initial.bookingHeading ?? 'Tu próxima cita, a tu manera.',
+        theme: initial.theme ?? 'light',
     };
     const values = {
         ...saved,
         description: drafts.description ?? initial.description,
         bookingHeading: drafts.bookingHeading ?? saved.bookingHeading,
+        theme: drafts.theme ?? saved.theme,
     };
     const colorDrafts = {
         primary: drafts.primary ?? initial.primary,
@@ -90,6 +109,7 @@ export function createTenantBrandingEditor({
         statusMessage: '',
         statusType: 'status',
         allowSubmit: false,
+        colorError: '',
         fileErrors: { logo: '', cover: '' },
         mapError: '',
         mapLoading: false,
@@ -199,6 +219,7 @@ export function createTenantBrandingEditor({
             return Object.keys(DEFAULT_COLORS).some((field) => this.colorDrafts[field] !== this.saved[field])
                 || this.values.description !== this.saved.description
                 || this.values.bookingHeading !== this.saved.bookingHeading
+                || this.values.theme !== this.saved.theme
                 || LOCATION_FIELDS.some((field) => String(this.values[field] ?? '') !== String(this.saved[field] ?? ''))
                 || Object.values(this.selectedFiles).some((file) => file !== null);
         },
@@ -211,9 +232,28 @@ export function createTenantBrandingEditor({
             return this.previewMode === 'mobile' ? '390px' : '1280px';
         },
 
+        get canSave() {
+            return Boolean(canonicalColor(this.colorDrafts.primary)) && !this.colorError;
+        },
+
         updateForeground(colorName) {
             const foregroundName = `${colorName}Foreground`;
             this.values[foregroundName] = readableForeground(this.values[colorName]);
+        },
+
+        validatePrimaryContrast() {
+            const color = canonicalColor(this.colorDrafts.primary);
+            this.colorError = color && !primaryPassesContrast(color, this.values.theme)
+                ? 'El color principal no tiene contraste suficiente para el modo seleccionado. Elige otro color para cumplir WCAG AA.'
+                : '';
+            return !this.colorError;
+        },
+
+        setTheme(theme) {
+            if (Object.hasOwn(THEME_PALETTES, theme)) {
+                this.values.theme = theme;
+                this.validatePrimaryContrast();
+            }
         },
 
         setColor(colorName, value) {
@@ -231,7 +271,9 @@ export function createTenantBrandingEditor({
 
             this.values[colorName] = canonical;
             this.updateForeground(colorName);
-            this.statusMessage = '';
+            if (colorName === 'primary') this.validatePrimaryContrast();
+            this.statusMessage = this.colorError;
+            this.statusType = this.colorError ? 'alert' : 'status';
         },
 
         setPresentation(description) {
@@ -347,6 +389,15 @@ export function createTenantBrandingEditor({
                     const next = wizard.querySelector('[data-wizard-next]');
                     if (next) { next.hidden = width > 1023; next.disabled = true; }
                 }
+                const palette = THEME_PALETTES[this.values.theme] ?? THEME_PALETTES.light;
+                document.body.dataset.theme = this.values.theme;
+                document.body.style.colorScheme = this.values.theme;
+                document.body.style.setProperty('--bh-brand-surface', palette.surface);
+                document.body.style.setProperty('--bh-canvas', palette.text);
+                document.body.style.setProperty('--bh-foreground', palette.surface);
+                document.body.style.setProperty('--bh-subtle', palette.subtle);
+                document.body.style.setProperty('--bh-muted', palette.muted);
+                document.body.style.setProperty('--bh-border', palette.border);
                 document.body.style.setProperty('--bh-brand-primary', this.values.primary);
                 document.body.style.setProperty('--bh-brand-primary-ink', this.values.primaryForeground);
                 document.body.style.setProperty('--bh-brand-accent', this.values.accent);
@@ -448,8 +499,9 @@ export function createTenantBrandingEditor({
                 this.colorDrafts[colorName] = DEFAULT_COLORS[colorName];
                 this.updateForeground(colorName);
             }
-            this.statusMessage = 'Colores predeterminados aplicados al borrador. Guarda para conservarlos.';
-            this.statusType = 'status';
+            this.validatePrimaryContrast();
+            this.statusMessage = this.colorError || 'Colores predeterminados aplicados al borrador. Guarda para conservarlos.';
+            this.statusType = this.colorError ? 'alert' : 'status';
         },
 
         discard() {
@@ -469,6 +521,7 @@ export function createTenantBrandingEditor({
             Object.assign(this.values, this.saved);
             this.colorDrafts.primary = this.saved.primary;
             this.colorDrafts.accent = this.saved.accent;
+            this.colorError = '';
             const descriptionInput = root?.querySelector('[name="brand_description"]');
             if (descriptionInput) {
                 descriptionInput.value = this.saved.description;
@@ -483,6 +536,8 @@ export function createTenantBrandingEditor({
                     input.value = this.saved[field] ?? '';
                 }
             }
+            const themeInput = root?.querySelector(`[name="booking_theme"][value="${this.saved.theme}"]`);
+            if (themeInput) themeInput.checked = true;
             for (const colorName of Object.keys(DEFAULT_COLORS)) {
                 const input = root?.querySelector(`[name="brand_${colorName === 'primary' ? 'primary' : 'accent'}_color"]`);
                 if (input) {
@@ -561,6 +616,8 @@ export function createTenantBrandingEditor({
         windowObject.addEventListener('beforeunload', beforeUnloadListener);
         root.ownerDocument.addEventListener('click', navigationListener, true);
     }
+
+    editor.validatePrimaryContrast();
 
     return editor;
 }
