@@ -41,10 +41,6 @@
             </div>
         </header>
 
-        @if (session('status'))
-            <p role="status" aria-live="polite" class="rounded-lg border border-emerald-800 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">{{ session('status') }}</p>
-        @endif
-
         <form
             method="POST"
             action="{{ route('tenant.branding.update', $barbershop) }}"

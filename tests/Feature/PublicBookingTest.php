@@ -47,6 +47,8 @@ class PublicBookingTest extends TestCase
             ->assertDontSee($hidden->name)->assertDontSee($foreign->name)
             ->assertDontSee('Sin preferencia')->assertSee('Cualquiera')
             ->assertSee('name="barber_id" value="any"', false)->assertDontSee('<select name="barber_id"', false)
+            ->assertSee('data-icon="booking-users"', false)->assertSee('booking-users.png', false)
+            ->assertSee('aria-label="Profesionales disponibles"', false)->assertDontSee('✳')
             ->assertSee('data-availability-url="'.route('public.availability', $shop).'"', false)
             ->assertSee('data-booking-url="'.route('public.booking.create', $shop).'"', false)
             ->assertSee('data-slot-list', false)->assertSee('data-slot-status', false)

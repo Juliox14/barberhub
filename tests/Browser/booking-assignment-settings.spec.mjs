@@ -28,7 +28,7 @@ test('Cualquiera policy lives in gear-menu barbershop settings and persists all 
     for (const value of ['lowest_price', 'least_daily_appointments', 'stable_order']) {
         await policy.selectOption(value);
         await page.getByRole('button', { name: 'Guardar configuración', exact: true }).click();
-        await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'La configuración de la barbería se actualizó correctamente.' })).toBeVisible();
+        await expect(page.locator('.bh-notifications').getByRole('status').filter({ hasText: 'La configuración de la barbería se actualizó correctamente.' })).toBeVisible();
         await page.reload();
         await expect(policy).toHaveValue(value);
         expect(await prices.isChecked()).toBe(pricesEnabled);

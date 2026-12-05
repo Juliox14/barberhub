@@ -18,6 +18,7 @@ return [
         'occupancy' => 'images/icons/dashboard/occupancy.png',
         'hours' => 'images/icons/dashboard-clock.png',
         'team' => 'images/icons/dashboard-team.png',
+        'booking-users' => 'images/icons/booking-users.png',
         'clients' => 'images/icons/dashboard/profile.png',
         'services' => 'images/icons/dashboard-scissors.png',
         'income' => 'images/icons/dashboard/income.png',

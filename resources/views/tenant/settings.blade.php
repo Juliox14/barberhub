@@ -5,10 +5,6 @@
             <p class="mt-1 text-sm leading-6 text-barvelio-subtle">Define los permisos de precios personales y cómo se asignan las reservas sin preferencia de profesional.</p>
         </header>
 
-        @if (session('status'))
-            <p role="status" aria-live="polite" class="rounded-lg border border-emerald-800 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">{{ session('status') }}</p>
-        @endif
-
         <form method="POST" action="{{ route('tenant.settings.update', $barbershop) }}" class="space-y-5 rounded-xl border border-barvelio-border bg-barvelio-surface p-5 sm:p-6">
             @csrf
             @method('PUT')

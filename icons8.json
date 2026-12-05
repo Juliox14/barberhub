@@ -121,6 +121,15 @@
         "size": 96,
         "license": "free-png-with-attribution"
       },
+      "booking-users": {
+        "id": "69",
+        "commonName": "user-group-man-man",
+        "file": "public/images/icons/booking-users.png",
+        "source": "https://icons8.com/icon/69/user-group-man-man",
+        "download": "https://img.icons8.com/?id=69&format=png&size=96&color=000000",
+        "size": 96,
+        "license": "free-png-with-attribution"
+      },
       "dashboard-profile": {
         "id": "23264",
         "commonName": "user",

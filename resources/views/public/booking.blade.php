@@ -49,7 +49,7 @@ $bookingPrice = $service
                         <div class="bh-public-barber-picker__options" role="radiogroup" aria-label="Profesionales disponibles">
                             <label class="bh-public-barber-choice bh-public-barber-choice--any">
                                 <input type="radio" name="barber_id" value="any" @checked($barberId === 'any') required>
-                                <span class="bh-public-barber-choice__avatar" aria-hidden="true"><span>✳</span><span class="bh-public-barber-choice__check">✓</span></span>
+                                <span class="bh-public-barber-choice__avatar" aria-hidden="true"><x-ui.icon name="booking-users" size="24" /><span class="bh-public-barber-choice__check">✓</span></span>
                                 <span class="bh-public-barber-choice__name">Cualquiera</span>
                             </label>
                             @foreach ($barbers as $barber)

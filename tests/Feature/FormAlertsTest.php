@@ -163,6 +163,52 @@ class FormAlertsTest extends TestCase
         }
     }
 
+    public function test_branding_success_feedback_is_rendered_only_in_the_global_toast(): void
+    {
+        $barbershop = Barbershop::factory()->create();
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($barbershop)->create(['role' => Membership::ROLE_OWNER]);
+        $message = 'La identidad de tu barbería se actualizó correctamente.';
+
+        $response = $this->actingAs($owner)->withSession(['status' => $message])
+            ->get(route('tenant.branding.edit', $barbershop, false));
+
+        $response->assertSee('bh-notifications', false)->assertSee($message);
+        $this->assertSame(1, substr_count($response->getContent(), $message));
+    }
+
+    public function test_settings_success_feedback_is_rendered_only_in_the_global_toast(): void
+    {
+        $barbershop = Barbershop::factory()->create();
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($barbershop)->create(['role' => Membership::ROLE_OWNER]);
+        $message = 'La configuración de la barbería se actualizó correctamente.';
+
+        $response = $this->actingAs($owner)->withSession(['status' => $message])
+            ->get(route('tenant.settings.edit', $barbershop, false));
+
+        $response->assertSee('bh-notifications', false)->assertSee($message);
+        $this->assertSame(1, substr_count($response->getContent(), $message));
+    }
+
+    public function test_branding_field_validation_errors_remain_visible_without_success_feedback(): void
+    {
+        $barbershop = Barbershop::factory()->create();
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($barbershop)->create(['role' => Membership::ROLE_OWNER]);
+        $url = route('tenant.branding.edit', $barbershop, false);
+        $message = 'El color principal debe usar el formato #RRGGBB.';
+
+        $this->actingAs($owner)->from($url)->put(route('tenant.branding.update', $barbershop, false), [
+            'brand_primary_color' => 'not-a-color',
+        ])->assertRedirect($url)->assertSessionHasErrors(['brand_primary_color' => $message]);
+
+        $response = $this->withCookie(config('session.cookie'), session()->getId())->get($url);
+
+        $response->assertSee($message)->assertSee('role="alert"', false)
+            ->assertSee('id="brand_primary_color-error"', false);
+    }
+
     public function test_tenant_validation_errors_are_displayed_only_in_the_alert(): void
     {
         $barbershop = Barbershop::factory()->create();

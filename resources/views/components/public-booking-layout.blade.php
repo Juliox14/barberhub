@@ -63,6 +63,6 @@
         @endif
         {{ $slot }}
     </main>
-    <footer class="bh-public-footer">Reservas con {{ config('app.name', 'Barvel') }} · Horarios de {{ $barbershop->timezone }}</footer>
+    <footer class="bh-public-footer">Reservas con {{ config('app.name', 'Barvel') }} · Horarios de {{ $barbershop->timezone }}@unless ($preview) · <a href="https://icons8.com" class="bh-public-link">Iconos de Icons8</a>@endunless</footer>
 </body>
 </html>

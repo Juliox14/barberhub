@@ -172,7 +172,8 @@ test('theme saves and discards as owner branding settings', async ({ page }) => 
     await expect.poll(() => page.locator('iframe[data-booking-preview]').first().evaluate((frame) => frame.contentDocument.body.dataset.theme)).toBe('dark');
     await expect(page.locator('.bh-branding-editor__save')).toBeEnabled();
     await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
-    await expect(page.getByRole('main').getByText('La identidad de tu barbería se actualizó correctamente.', { exact: true })).toBeVisible();
+    await expect(page.locator('.bh-notifications').getByRole('status').filter({ hasText: 'La identidad de tu barbería se actualizó correctamente.' })).toBeVisible();
+    await expect(page.getByRole('main').getByText('La identidad de tu barbería se actualizó correctamente.', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'Oscuro', exact: true })).toBeChecked();
     await expect(page.locator('[name="booking_assignment_policy"]')).toHaveCount(0);
 
@@ -280,7 +281,8 @@ test('correction: saved preview matches the actual public booking at desktop and
     await page.locator('[name="longitude"]').fill('-3.7038');
     await expect(page.locator('[data-branding-preview-map]').first()).toBeVisible();
     await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
-    await expect(page.getByRole('main').getByText('La identidad de tu barbería se actualizó correctamente.', { exact: true })).toBeVisible();
+    await expect(page.locator('.bh-notifications').getByRole('status').filter({ hasText: 'La identidad de tu barbería se actualizó correctamente.' })).toBeVisible();
+    await expect(page.getByRole('main').getByText('La identidad de tu barbería se actualizó correctamente.', { exact: true })).toHaveCount(0);
     const publicContext = await browser.newContext();
     await publicContext.route('https://maps.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<html><body style="margin:0;background:#d5e5d5">Mapa de prueba · Madrid</body></html>' }));
     const publicPage = await publicContext.newPage();
