@@ -6,6 +6,7 @@ if (root) {
     const disableButton = root.querySelector('[data-reminder-disable]');
     const frequency = root.querySelector('[data-reminder-frequency]');
     const status = root.querySelector('[data-reminder-status]');
+    const summary = document.querySelector('[data-reminder-summary]');
     const publicKey = root.dataset.vapidPublicKey;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
         || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -16,6 +17,17 @@ if (root) {
     function setStatus(message) {
         status.textContent = message;
     }
+
+    function syncReminderActions() {
+        const isEnabled = root.dataset.enabled === 'true';
+        disableButton.hidden = !isEnabled;
+        enableButton.textContent = isEnabled ? 'Actualizar frecuencia' : 'Activar recordatorios';
+        if (summary) {
+            summary.textContent = isEnabled ? 'Activos para esta barbería' : 'Recibe un aviso para volver';
+        }
+    }
+
+    syncReminderActions();
 
     function decodeKey(value) {
         const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -98,6 +110,7 @@ if (root) {
             root.dataset.enabled = 'true';
             root.dataset.frequency = result.frequency_weeks ? 'weeks-2' : `months-${result.frequency_months}`;
             disableButton.disabled = false;
+            syncReminderActions();
             setStatus(result.due_at
                 ? `Recordatorio activado. Próximo aviso: ${new Intl.DateTimeFormat('es', { dateStyle: 'long', timeZone: root.dataset.timezone }).format(new Date(result.due_at))}.`
                 : 'Recordatorio activado.');
@@ -114,6 +127,8 @@ if (root) {
             const result = await saveSettings(false);
             root.dataset.enabled = 'false';
             root.dataset.frequency = result.frequency_weeks ? 'weeks-2' : `months-${result.frequency_months}`;
+            disableButton.hidden = true;
+            syncReminderActions();
             setStatus('Recordatorios desactivados para esta barbería.');
         } catch (error) {
             setStatus(error instanceof Error ? error.message : 'No se pudo desactivar el recordatorio.');

@@ -6,6 +6,8 @@ use App\Http\Requests\UpdateCustomerPreferencesRequest;
 use App\Models\Appointment;
 use App\Models\Barbershop;
 use App\Models\Customer;
+use App\Support\ModuleContainment;
+use App\Support\PublicBookingManagement;
 use App\Support\TenantBranding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,30 +16,48 @@ use Illuminate\Support\Facades\DB;
 
 class CustomerProfileController extends Controller
 {
-    public function show(Request $request, Barbershop $barbershop): Response
+    public function show(Request $request, Barbershop $barbershop, ModuleContainment $containment): Response
     {
         $customer = $this->customerFor($request, $barbershop);
         $completedAppointments = $customer->appointments()
             ->where('barbershop_id', $barbershop->id)
             ->where('status', Appointment::STATUS_COMPLETED);
         $visitCount = (clone $completedAppointments)->count();
+        $lastVisitAt = (clone $completedAppointments)->latest('starts_at')->first()?->starts_at;
         $appointments = $completedAppointments
             ->with(['service', 'barber'])
             ->latest('starts_at')
             ->paginate(10)
             ->withQueryString();
+        $upcomingAppointments = $customer->appointments()
+            ->where('barbershop_id', $barbershop->id)
+            ->where('status', Appointment::STATUS_SCHEDULED)
+            ->where('starts_at', '>', now())
+            ->with(['service', 'barber'])
+            ->orderBy('starts_at')
+            ->get();
+        $nextAppointment = $upcomingAppointments->first();
+        $managementAvailable = PublicBookingManagement::isAvailable($barbershop, $containment);
+        $manageableUpcomingAppointmentIds = $upcomingAppointments
+            ->filter(fn (Appointment $appointment): bool => PublicBookingManagement::isManageable($barbershop, $appointment, $managementAvailable))
+            ->modelKeys();
         $preferences = $customer->preference?->preferences ?? [];
         $barbers = $barbershop->barbers()->where('active', true)->orderBy('display_name')->get();
         $services = $barbershop->services()->where('active', true)->orderBy('name')->get();
         $activeServiceIds = $services->modelKeys();
         $activeBarberIds = $barbers->modelKeys();
 
-        return response()->view('public.customer-profile', [
+        return response()->view('customer.profile', [
             'barbershop' => $barbershop,
             'branding' => TenantBranding::resolve($barbershop),
             'customer' => $customer,
             'appointments' => $appointments,
             'visitCount' => $visitCount,
+            'lastVisitAt' => $lastVisitAt,
+            'nextAppointment' => $nextAppointment,
+            'upcomingAppointments' => $upcomingAppointments,
+            'managementAvailable' => $managementAvailable,
+            'manageableUpcomingAppointmentIds' => $manageableUpcomingAppointmentIds,
             'preferences' => $preferences,
             'barbers' => $barbers,
             'services' => $services,
@@ -48,6 +68,7 @@ class CustomerProfileController extends Controller
 
     public function updatePreferences(UpdateCustomerPreferencesRequest $request, Barbershop $barbershop): RedirectResponse
     {
+        abort_unless($barbershop->status === Barbershop::STATUS_ACTIVE, 404);
         $customer = $this->customerFor($request, $barbershop);
         $validated = $request->validated();
         DB::transaction(function () use ($customer, $validated): void {

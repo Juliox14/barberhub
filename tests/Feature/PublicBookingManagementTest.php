@@ -158,7 +158,7 @@ class PublicBookingManagementTest extends TestCase
         [$shop, $appointment] = $this->appointmentContext();
         $action = URL::signedRoute('public.booking.management.cancel', [$shop, $appointment]);
         $this->travelTo('2026-10-05 04:00:01 UTC');
-        $this->post($action)->assertNotFound();
+        $this->postJson($action)->assertNotFound();
         $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'status' => Appointment::STATUS_SCHEDULED]);
         $this->assertDatabaseMissing('appointment_events', ['appointment_id' => $appointment->id]);
     }
@@ -448,6 +448,26 @@ class PublicBookingManagementTest extends TestCase
         $this->assertSame(1, $xpath->query('//dialog//form//input[@name="_token"]')->length);
         $this->assertSame($before, $appointment->fresh()->getAttributes());
         $this->assertDatabaseCount('appointment_events', 0);
+    }
+
+    public function test_json_accepted_cancellation_keeps_redirect_contract_and_commits_once(): void
+    {
+        [$shop, $appointment] = $this->appointmentContext();
+        $this->travelTo('2026-10-04 08:00:00 UTC');
+        $action = URL::signedRoute('public.booking.management.cancel', [$shop, $appointment]);
+
+        $this->postJson($action)
+            ->assertRedirect(PublicBookingManagement::url($shop, $appointment))
+            ->assertSessionHas('status', 'Tu cita fue cancelada.');
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $appointment->id,
+            'status' => Appointment::STATUS_CANCELLED,
+        ]);
+        $this->assertDatabaseHas('appointment_events', [
+            'appointment_id' => $appointment->id,
+            'event_kind' => Appointment::STATUS_CANCELLED,
+        ]);
     }
 
     public function test_customer_cancel_requires_signed_action_and_records_history(): void

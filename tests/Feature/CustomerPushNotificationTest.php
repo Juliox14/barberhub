@@ -125,6 +125,30 @@ class CustomerPushNotificationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_customer_can_unsubscribe_own_browser_on_inactive_shop_without_deleting_other_subscriptions(): void
+    {
+        $shop = Barbershop::factory()->create(['status' => Barbershop::STATUS_INACTIVE]);
+        $user = User::factory()->create();
+        Customer::factory()->for($shop)->for($user)->create();
+        $profile = $this->actingAs($user)->get(route('customer.profile.show', $shop))->assertOk();
+        $sessionCookie = $profile->getCookie(config('session.cookie'));
+        $this->assertNotNull($sessionCookie);
+        $this->withCredentials()->withCookie($sessionCookie->getName(), $sessionCookie->getValue());
+        $sessionHash = hash('sha256', $this->app['session']->getId());
+        $subscription = PushSubscription::factory()->for($user)->create(['session_hash' => $sessionHash]);
+        $otherSubscription = PushSubscription::factory()->for($user)->create(['session_hash' => hash('sha256', 'another-browser-session')]);
+
+        $this->deleteJson(route('customer.profile.push-subscriptions.destroy', [$shop, $subscription]))
+            ->assertOk()
+            ->assertExactJson(['subscribed' => false]);
+
+        $this->assertModelMissing($subscription);
+        $this->assertModelExists($otherSubscription);
+        $this->deleteJson(route('customer.profile.push-subscriptions.destroy', [$shop, $otherSubscription]))
+            ->assertNotFound();
+        $this->assertModelExists($otherSubscription);
+    }
+
     public function test_disabled_reminder_is_rechecked_before_delivery(): void
     {
         $shop = Barbershop::factory()->create();

@@ -111,7 +111,7 @@ class PushSubscriptionController extends Controller
     public function destroyForCustomer(Request $request, Barbershop $barbershop, PushSubscription $subscription): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user instanceof User && $barbershop->status === Barbershop::STATUS_ACTIVE
+        abort_unless($user instanceof User
             && $barbershop->customers()->where('user_id', $user->id)->exists(), 403);
 
         return $this->destroyForUser($request, $user, $subscription);

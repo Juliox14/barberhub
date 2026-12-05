@@ -33,7 +33,7 @@ final class PublicBookingManagementController extends Controller
         $this->ensureAvailable($barbershop, $containment);
         $appointment = $barbershop->appointments()->with(['service', 'barber', 'customer'])->whereKey($appointment->getKey())->firstOrFail();
         $date = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']])['date'] ?? $appointment->starts_at->format('Y-m-d');
-        $slots = $appointment->status === Appointment::STATUS_SCHEDULED && $this->isManageable($barbershop, $appointment)
+        $slots = PublicBookingManagement::isManageable($barbershop, $appointment, true)
             ? $availability->slots($barbershop, $appointment->service, $date, $appointment->barber_id)
             : [];
 
@@ -43,7 +43,7 @@ final class PublicBookingManagementController extends Controller
             'appointment' => $appointment,
             'date' => $date,
             'slots' => $slots,
-            'canManage' => $appointment->status === Appointment::STATUS_SCHEDULED && $this->isManageable($barbershop, $appointment),
+            'canManage' => PublicBookingManagement::isManageable($barbershop, $appointment, true),
             'cancelUrl' => URL::signedRoute('public.booking.management.cancel', [$barbershop, $appointment]),
             'dateActionUrl' => URL::signedRoute('public.booking.management.date', [$barbershop, $appointment]),
             'rescheduleUrl' => URL::signedRoute('public.booking.management.reschedule', [$barbershop, $appointment]),
@@ -55,7 +55,7 @@ final class PublicBookingManagementController extends Controller
     {
         $this->ensureAvailable($barbershop, $containment);
         $appointment = $barbershop->appointments()->whereKey($appointment->id)->firstOrFail();
-        abort_unless($this->isManageable($barbershop, $appointment), 404);
+        abort_unless(PublicBookingManagement::isManageable($barbershop, $appointment, true), 404);
         $date = $request->validate(['date' => ['required', 'date_format:Y-m-d']])['date'];
 
         return redirect()->to(URL::signedRoute('public.booking.management', [$barbershop, $appointment, 'date' => $date]));
@@ -130,26 +130,12 @@ final class PublicBookingManagementController extends Controller
 
     private function ensureAvailable(Barbershop $barbershop, ModuleContainment $containment): void
     {
-        abort_unless($barbershop->status === Barbershop::STATUS_ACTIVE, 404);
-        abort_if($containment->isSuspended($barbershop, 'appointments'), 404);
-    }
-
-    private function isManageable(Barbershop $barbershop, Appointment $appointment): bool
-    {
-        if ($appointment->status !== Appointment::STATUS_SCHEDULED) {
-            return false;
-        }
-        $startsAt = Carbon::parse($appointment->getRawOriginal('starts_at'), 'UTC')->shiftTimezone($barbershop->timezone);
-
-        return $startsAt->greaterThanOrEqualTo(now($barbershop->timezone)->addHours(12));
+        abort_unless(PublicBookingManagement::isAvailable($barbershop, $containment), 404);
     }
 
     private function assertCustomerCanManage(Appointment $appointment, Barbershop $barbershop): void
     {
-        abort_unless($appointment->barbershop_id === $barbershop->id, 404);
-        abort_unless($appointment->status === Appointment::STATUS_SCHEDULED, 404);
-        $startsAt = Carbon::parse($appointment->getRawOriginal('starts_at'), 'UTC')->shiftTimezone($barbershop->timezone);
-        abort_if($startsAt->lessThan(now($barbershop->timezone)->addHours(12)), 404);
+        abort_unless(PublicBookingManagement::isManageable($barbershop, $appointment, true), 404);
     }
 
     private function establishedActor(Request $request, Appointment $appointment): ?User
