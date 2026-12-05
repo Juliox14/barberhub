@@ -161,7 +161,7 @@ test('real preview follows unsaved branding, assets and location in desktop and 
     expect(blockedOperations).toEqual([]);
 });
 
-test('theme and Cualquiera assignment policy save and discard as owner settings', async ({ page }) => {
+test('theme saves and discards as owner branding settings', async ({ page }) => {
     await openBrandingEditor(page);
     await expect(page.locator('[name="brand_accent_color"]')).toHaveCount(0);
     await expect(page.getByLabel('Color de acento', { exact: true })).toHaveCount(0);
@@ -171,17 +171,15 @@ test('theme and Cualquiera assignment policy save and discard as owner settings'
     await page.locator('[name="brand_primary_color"]').fill('#D6A84F');
     await expect.poll(() => page.locator('iframe[data-booking-preview]').first().evaluate((frame) => frame.contentDocument.body.dataset.theme)).toBe('dark');
     await expect(page.locator('.bh-branding-editor__save')).toBeEnabled();
-    await page.locator('[name="booking_assignment_policy"]').selectOption('stable_order');
     await page.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
     await expect(page.getByRole('main').getByText('La identidad de tu barbería se actualizó correctamente.', { exact: true })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Oscuro', exact: true })).toBeChecked();
-    await expect(page.locator('[name="booking_assignment_policy"]')).toHaveValue('stable_order');
+    await expect(page.locator('[name="booking_assignment_policy"]')).toHaveCount(0);
 
     await page.getByRole('radio', { name: 'Claro', exact: true }).check();
-    await page.locator('[name="booking_assignment_policy"]').selectOption('lowest_price');
     await page.getByRole('button', { name: 'Descartar', exact: true }).click();
     await expect(page.getByRole('radio', { name: 'Oscuro', exact: true })).toBeChecked();
-    await expect(page.locator('[name="booking_assignment_policy"]')).toHaveValue('stable_order');
+    await expect(page.locator('[name="booking_assignment_policy"]')).toHaveCount(0);
     await expect.poll(() => page.locator('iframe[data-booking-preview]').first().evaluate((frame) => frame.contentDocument.body.dataset.theme)).toBe('dark');
 });
 

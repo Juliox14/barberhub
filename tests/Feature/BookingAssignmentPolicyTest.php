@@ -48,7 +48,7 @@ class BookingAssignmentPolicyTest extends TestCase
             'barber_id' => 'any',
             'service_id' => $service->id,
             'date' => '2026-10-05',
-        ]))->assertOk()->assertSee('Desde 35.00')->assertSee($barbers[1]->display_name)->assertSee('data-price="35.00"', false);
+        ]))->assertOk()->assertSee('Desde $35.00')->assertSee($barbers[1]->display_name)->assertSee('data-price="35.00"', false);
 
         $this->getJson(route('public.availability', [
             'barbershop' => $shop,
@@ -179,6 +179,75 @@ class BookingAssignmentPolicyTest extends TestCase
         $this->put(route('tenant.branding.update', $shop, false), $payload + ['booking_assignment_policy' => 'least_daily_appointments'])
             ->assertRedirect(route('tenant.branding.edit', $shop, false));
         $this->assertSame('least_daily_appointments', $shop->fresh()->booking_assignment_policy);
+    }
+
+    public function test_assignment_policy_control_is_in_barbershop_settings_instead_of_branding(): void
+    {
+        $shop = Barbershop::factory()->create(['booking_assignment_policy' => 'stable_order']);
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($shop)->create([
+            'role' => Membership::ROLE_OWNER,
+            'status' => Membership::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($owner)->get(route('tenant.settings.edit', $shop, false))
+            ->assertOk()
+            ->assertSee('name="booking_assignment_policy"', false)
+            ->assertSee('value="stable_order" selected', false);
+        $this->get(route('tenant.branding.edit', $shop, false))
+            ->assertOk()->assertDontSee('name="booking_assignment_policy"', false);
+    }
+
+    public function test_settings_saves_assignment_policy_without_changing_personal_price_toggle_behavior(): void
+    {
+        $shop = Barbershop::factory()->create(['booking_assignment_policy' => 'stable_order']);
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($shop)->create([
+            'role' => Membership::ROLE_OWNER,
+            'status' => Membership::STATUS_ACTIVE,
+        ]);
+        $this->actingAs($owner);
+
+        foreach (['lowest_price', 'least_daily_appointments', 'stable_order'] as $policy) {
+            $this->put(route('tenant.settings.update', $shop, false), [
+                'booking_assignment_policy' => $policy,
+                'barbers_can_edit_service_prices' => '1',
+            ])->assertSessionHasNoErrors()
+                ->assertSessionHas('status', 'La configuración de la barbería se actualizó correctamente.')
+                ->assertRedirect(route('tenant.settings.edit', $shop, false));
+            $this->assertSame($policy, $shop->fresh()->booking_assignment_policy);
+            $this->assertTrue($shop->fresh()->barbers_can_edit_service_prices);
+        }
+
+        $this->put(route('tenant.settings.update', $shop, false), [])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'La configuración de precios se actualizó correctamente.')
+            ->assertRedirect(route('tenant.settings.edit', $shop, false));
+        $this->assertSame('stable_order', $shop->fresh()->booking_assignment_policy);
+        $this->assertFalse($shop->fresh()->barbers_can_edit_service_prices);
+    }
+
+    public function test_invalid_settings_policy_rejects_the_whole_update(): void
+    {
+        $shop = Barbershop::factory()->create([
+            'booking_assignment_policy' => 'stable_order',
+            'barbers_can_edit_service_prices' => true,
+        ]);
+        $owner = User::factory()->create();
+        Membership::factory()->for($owner)->for($shop)->create([
+            'role' => Membership::ROLE_OWNER,
+            'status' => Membership::STATUS_ACTIVE,
+        ]);
+        $this->actingAs($owner);
+
+        foreach (['invalid', ''] as $policy) {
+            $this->from(route('tenant.settings.edit', $shop, false))
+                ->put(route('tenant.settings.update', $shop, false), ['booking_assignment_policy' => $policy])
+                ->assertRedirect(route('tenant.settings.edit', $shop, false))
+                ->assertSessionHasErrors(['booking_assignment_policy' => 'Selecciona una política de asignación válida.']);
+            $this->assertSame('stable_order', $shop->fresh()->booking_assignment_policy);
+            $this->assertTrue($shop->fresh()->barbers_can_edit_service_prices);
+        }
     }
 
     public function test_any_barber_summary_rejects_a_slot_not_selected_by_the_configured_policy(): void

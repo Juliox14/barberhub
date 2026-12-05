@@ -24,13 +24,20 @@ final class TenantSettingsController extends Controller
 
     public function update(UpdateTenantSettingsRequest $request, Barbershop $barbershop): RedirectResponse
     {
-        $barbershop->update([
+        $validated = $request->validated();
+        $settings = [
             'barbers_can_edit_service_prices' => $request->boolean('barbers_can_edit_service_prices'),
-        ]);
+        ];
+        if (array_key_exists('booking_assignment_policy', $validated)) {
+            $settings['booking_assignment_policy'] = $validated['booking_assignment_policy'];
+        }
+        $barbershop->update($settings);
 
         return redirect()
             ->route('tenant.settings.edit', $barbershop)
-            ->with('status', 'La configuración de precios se actualizó correctamente.');
+            ->with('status', array_key_exists('booking_assignment_policy', $validated)
+                ? 'La configuración de la barbería se actualizó correctamente.'
+                : 'La configuración de precios se actualizó correctamente.');
     }
 
     private function authorizeManager(Request $request, Barbershop $barbershop): void

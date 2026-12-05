@@ -29,6 +29,18 @@ class UpdateTenantSettingsRequest extends FormRequest
     {
         return [
             'barbers_can_edit_service_prices' => ['sometimes', 'boolean'],
+            'booking_assignment_policy' => ['sometimes', 'required', 'in:lowest_price,least_daily_appointments,stable_order'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'booking_assignment_policy.in' => 'Selecciona una política de asignación válida.',
+            'booking_assignment_policy.required' => 'Selecciona una política de asignación válida.',
         ];
     }
 }

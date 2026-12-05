@@ -100,14 +100,6 @@
                             @endforeach
                         </div>
                     </fieldset>
-                    <label for="booking_assignment_policy" class="mt-5 block text-sm font-semibold text-barvelio-muted">Cómo se asigna «Cualquiera»</label>
-                    <select id="booking_assignment_policy" name="booking_assignment_policy" x-model="values.assignmentPolicy" class="mt-2 block min-h-12 w-full rounded-lg border border-barvelio-border bg-barvelio-surface-muted px-3 py-2.5 text-sm text-barvelio-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-barvelio-gold" aria-describedby="booking_assignment_policy-help @error('booking_assignment_policy')booking_assignment_policy-error @enderror">
-                        <option value="lowest_price">Menor precio</option>
-                        <option value="least_daily_appointments">Menos citas activas ese día</option>
-                        <option value="stable_order">Orden estable por profesional</option>
-                    </select>
-                    <p id="booking_assignment_policy-help" class="mt-1 text-xs leading-5 text-barvelio-subtle">Si el cliente elige «Cualquiera», se asignará primero el profesional con menor precio efectivo. También puedes priorizar quien tenga menos citas programadas ese día o usar el orden estable por identificador. Los empates se resuelven por orden estable.</p>
-                    @error('booking_assignment_policy')<p id="booking_assignment_policy-error" class="mt-1 text-sm text-rose-300">{{ $message }}</p>@enderror
                 </section>
 
                 <details class="bh-branding-editor__section" @if ($errors->hasAny(['logo', 'cover'])) open @endif>
