@@ -27,7 +27,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/pwa.js'])
     @endif
 </head>
-<body class="bh-public @if ($preview) bh-public--preview @endif" data-theme="{{ $branding['theme'] }}" style="color-scheme: {{ $branding['theme'] }}; --bh-canvas: {{ $branding['text'] }}; --bh-foreground: {{ $branding['surface'] }}; --bh-muted: {{ $branding['muted'] }}; --bh-subtle: {{ $branding['subtle'] }}; --bh-border: {{ $branding['border'] }}; --bh-brand-primary: {{ $branding['primary'] }}; --bh-brand-primary-ink: {{ $branding['primary_foreground'] }}; --bh-brand-accent: {{ $branding['accent'] }}; --bh-brand-accent-ink: {{ $branding['accent_foreground'] }}; --bh-brand-surface: {{ $branding['surface'] }};">
+<body class="bh-public @if ($preview) bh-public--preview @endif" data-theme="{{ $branding['theme'] }}" style="color-scheme: {{ $branding['theme'] }}; --bh-canvas: {{ $branding['text'] }}; --bh-foreground: {{ $branding['surface'] }}; --bh-muted: {{ $branding['muted'] }}; --bh-subtle: {{ $branding['subtle'] }}; --bh-border: {{ $branding['border'] }}; --bh-brand-primary: {{ $branding['primary'] }}; --bh-brand-primary-ink: {{ $branding['primary_foreground'] }}; --bh-brand-primary-text: {{ $branding['primary_text'] }}; --bh-brand-accent: {{ $branding['accent'] }}; --bh-brand-accent-ink: {{ $branding['accent_foreground'] }}; --bh-brand-surface: {{ $branding['surface'] }};">
     <header class="bh-public-header">
         @if ($preview)
             <span class="bh-public-identity">

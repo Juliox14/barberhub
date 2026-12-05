@@ -285,7 +285,7 @@
 .bh-profile-identity { min-width: 0; }
 .bh-public .bh-profile-identity h1 { margin: 0; color: var(--bh-canvas); font-size: 1.5rem; line-height: 1.2; overflow-wrap: anywhere; }
 .bh-profile-identity p { margin: .4rem 0 0; color: var(--bh-public-muted); font-size: .8125rem; }
-.bh-profile-identity strong { color: var(--bh-brand-primary); }
+.bh-profile-identity strong { color: var(--bh-brand-primary-text); }
 .bh-profile-content { display: grid; gap: 1.25rem; margin-top: 1.25rem; }
 .bh-profile-section { min-width: 0; padding: clamp(1.125rem, 3vw, 1.625rem); }
 .bh-profile-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
@@ -296,7 +296,7 @@
 .bh-profile-visit-main { min-width: 0; }
 .bh-profile-visit-title { display: block; margin-bottom: .2rem; font-size: .9375rem; font-weight: 600; overflow-wrap: anywhere; }
 .bh-profile-visit-meta { display: block; color: var(--bh-public-muted); font-size: .75rem; }
-.bh-profile-completed { display: inline-flex; margin-right: .5rem; border-radius: .375rem; padding: .125rem .5rem; background: color-mix(in srgb, var(--bh-brand-primary) 12%, var(--bh-brand-surface)); color: var(--bh-brand-primary); font-size: .6875rem; font-weight: 600; vertical-align: .1rem; }
+.bh-profile-completed { display: inline-flex; margin-right: .5rem; border-radius: .375rem; padding: .125rem .5rem; background: color-mix(in srgb, var(--bh-brand-primary) 12%, var(--bh-brand-surface)); color: var(--bh-brand-primary-text); font-size: .6875rem; font-weight: 600; vertical-align: .1rem; }
 .bh-profile-action { justify-self: end; color: var(--bh-public-outline); font-size: .75rem; font-weight: 500; text-underline-offset: .2em; white-space: nowrap; }
 .bh-profile-empty, .bh-profile-reminder-copy { margin: 0; color: var(--bh-public-muted); font-size: .8125rem; }
 .bh-profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }

@@ -19,12 +19,42 @@ function luminance(color) {
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
-function primaryPassesContrast(color, theme) {
-    const surface = THEME_PALETTES[theme]?.surface ?? THEME_PALETTES.light.surface;
-    const ratio = (Math.max(luminance(color), luminance(surface)) + 0.05)
-        / (Math.min(luminance(color), luminance(surface)) + 0.05);
+function contrastRatio(first, second) {
+    const firstLuminance = luminance(first);
+    const secondLuminance = luminance(second);
 
-    return ratio >= 4.5;
+    return (Math.max(firstLuminance, secondLuminance) + 0.05)
+        / (Math.min(firstLuminance, secondLuminance) + 0.05);
+}
+
+function mixColors(foreground, background, amount) {
+    const channels = [1, 3, 5].map((offset) => {
+        const front = Number.parseInt(foreground.slice(offset, offset + 2), 16);
+        const back = Number.parseInt(background.slice(offset, offset + 2), 16);
+        return Math.round(front * amount + back * (1 - amount)).toString(16).padStart(2, '0');
+    });
+
+    return `#${channels.join('')}`.toUpperCase();
+}
+
+function primaryTextColor(color, theme) {
+    const palette = THEME_PALETTES[theme] ?? THEME_PALETTES.light;
+    const tintedSurface = mixColors(color, palette.surface, 0.12);
+
+    return contrastRatio(color, palette.surface) >= 4.5 && contrastRatio(color, tintedSurface) >= 4.5
+        ? color
+        : palette.text;
+}
+
+function primaryPassesContrast(color, theme) {
+    const palette = THEME_PALETTES[theme] ?? THEME_PALETTES.light;
+    const tintedSurface = mixColors(color, palette.surface, 0.12);
+    const foreground = readableForeground(color);
+    const primaryText = primaryTextColor(color, theme);
+
+    return contrastRatio(foreground, color) >= 4.5
+        && contrastRatio(primaryText, palette.surface) >= 4.5
+        && contrastRatio(primaryText, tintedSurface) >= 4.5;
 }
 
 export function readableForeground(color) {
@@ -52,6 +82,7 @@ export function createTenantBrandingEditor({
         ...initial,
         bookingHeading: initial.bookingHeading ?? 'Tu próxima cita, a tu manera.',
         theme: initial.theme ?? 'light',
+        primaryText: initial.primaryText ?? primaryTextColor(initial.primary, initial.theme ?? 'light'),
         assignmentPolicy: initial.assignmentPolicy ?? 'lowest_price',
     };
     const values = {
@@ -75,6 +106,7 @@ export function createTenantBrandingEditor({
             values[`${colorName}Foreground`] = readableForeground(canonical);
         }
     }
+    values.primaryText = primaryTextColor(values.primary, values.theme);
     const selectedFiles = { logo: null, cover: null };
     const objectUrls = { logo: null, cover: null };
     let navigationConfirmed = false;
@@ -242,6 +274,9 @@ export function createTenantBrandingEditor({
         updateForeground(colorName) {
             const foregroundName = `${colorName}Foreground`;
             this.values[foregroundName] = readableForeground(this.values[colorName]);
+            if (colorName === 'primary') {
+                this.values.primaryText = primaryTextColor(this.values.primary, this.values.theme);
+            }
         },
 
         validatePrimaryContrast() {
@@ -255,6 +290,7 @@ export function createTenantBrandingEditor({
         setTheme(theme) {
             if (Object.hasOwn(THEME_PALETTES, theme)) {
                 this.values.theme = theme;
+                this.values.primaryText = primaryTextColor(this.values.primary, theme);
                 this.validatePrimaryContrast();
             }
         },
@@ -403,6 +439,7 @@ export function createTenantBrandingEditor({
                 document.body.style.setProperty('--bh-border', palette.border);
                 document.body.style.setProperty('--bh-brand-primary', this.values.primary);
                 document.body.style.setProperty('--bh-brand-primary-ink', this.values.primaryForeground);
+                document.body.style.setProperty('--bh-brand-primary-text', primaryTextColor(this.values.primary, this.values.theme));
                 document.body.style.setProperty('--bh-brand-accent', this.values.accent);
                 document.body.style.setProperty('--bh-brand-accent-ink', this.values.accentForeground);
                 const descriptionElement = document.querySelector('[data-branding-preview-description]');

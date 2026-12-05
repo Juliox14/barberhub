@@ -24,7 +24,7 @@ final class TenantBranding
     ];
 
     /**
-     * @return array{primary: string, accent: string, primary_foreground: string, accent_foreground: string, surface: string, text: string, muted: string, subtle: string, border: string, theme: string, description: string, booking_heading: string}
+     * @return array{primary: string, accent: string, primary_foreground: string, primary_text: string, accent_foreground: string, surface: string, text: string, muted: string, subtle: string, border: string, theme: string, description: string, booking_heading: string}
      */
     public static function resolve(Barbershop $barbershop): array
     {
@@ -39,6 +39,7 @@ final class TenantBranding
             'primary' => $primary,
             'accent' => $accent,
             'primary_foreground' => self::readableForeground($primary),
+            'primary_text' => self::primaryTextColor($primary, $palette),
             'accent_foreground' => self::readableForeground($accent),
             ...$palette,
             'theme' => $theme,
@@ -51,7 +52,37 @@ final class TenantBranding
     {
         $palette = self::THEME_PALETTES[$theme] ?? self::THEME_PALETTES['light'];
 
-        return self::contrastRatio($color, $palette['surface']) >= 4.5;
+        $tintedSurface = self::mixColors($color, $palette['surface'], 0.12);
+        $primaryText = self::primaryTextColor($color, $palette);
+
+        return self::contrastRatio(self::readableForeground($color), $color) >= 4.5
+            && self::contrastRatio($primaryText, $palette['surface']) >= 4.5
+            && self::contrastRatio($primaryText, $tintedSurface) >= 4.5;
+    }
+
+    /**
+     * @param  array{surface: string, text: string, muted: string, subtle: string, border: string}  $palette
+     */
+    private static function primaryTextColor(string $primary, array $palette): string
+    {
+        $tintedSurface = self::mixColors($primary, $palette['surface'], 0.12);
+
+        return self::contrastRatio($primary, $palette['surface']) >= 4.5
+            && self::contrastRatio($primary, $tintedSurface) >= 4.5
+                ? $primary
+                : $palette['text'];
+    }
+
+    private static function mixColors(string $foreground, string $background, float $amount): string
+    {
+        $channels = [];
+        foreach ([1, 3, 5] as $offset) {
+            $front = hexdec(substr($foreground, $offset, 2));
+            $back = hexdec(substr($background, $offset, 2));
+            $channels[] = str_pad(dechex((int) round($front * $amount + $back * (1 - $amount))), 2, '0', STR_PAD_LEFT);
+        }
+
+        return '#'.strtoupper(implode('', $channels));
     }
 
     public static function readableForeground(string $background): string

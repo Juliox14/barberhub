@@ -161,22 +161,32 @@ test('Alpine-reactive reset and discard snapshots reflect current draft and rest
     stop();
 });
 
-test('theme drafts mark dirty, reject insufficient primary contrast, and restore when discarded', () => {
+test('theme drafts keep accessible profile text and restore when discarded', () => {
     const { editor } = createEditor();
     editor.setColor('primary', '#808080');
-    assert.equal(editor.canSave, false);
-    assert.match(editor.colorError, /WCAG AA/);
+    assert.equal(editor.canSave, true);
+    assert.equal(editor.values.primaryText, '#191814');
 
     editor.setTheme('dark');
     assert.equal(editor.values.theme, 'dark');
     assert.equal(editor.dirty, true);
     assert.equal(editor.canSave, true);
+    assert.equal(editor.values.primaryText, '#F7F3EB');
 
-    editor.setTheme('light');
-    assert.equal(editor.canSave, false);
     editor.discard();
     assert.equal(editor.values.theme, 'light');
     assert.equal(editor.dirty, false);
+});
+
+test('accepts a dark-theme primary when its real ink and profile text pairs meet AA', () => {
+    const { editor } = createEditor({ initial: { ...defaults, theme: 'dark' } });
+
+    editor.setColor('primary', '#2E4A36');
+
+    assert.equal(editor.canSave, true);
+    assert.equal(editor.values.primary, '#2E4A36');
+    assert.equal(editor.values.primaryForeground, '#FFFFFF');
+    assert.equal(editor.values.primaryText, '#F7F3EB');
 });
 
 test('derives readable contrast for light and dark brand backgrounds', () => {

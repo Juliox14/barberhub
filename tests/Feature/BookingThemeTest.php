@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Barbershop;
 use App\Models\Membership;
 use App\Models\User;
+use App\Support\BrandingBookingPreview;
+use App\Support\TenantBranding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -40,7 +42,7 @@ class BookingThemeTest extends TestCase
         $this->assertSame('dark', $barbershop->fresh()->booking_theme);
     }
 
-    public function test_invalid_theme_or_inaccessible_primary_color_rejects_entire_branding_update(): void
+    public function test_invalid_theme_rejects_entire_branding_update(): void
     {
         $barbershop = Barbershop::factory()->create([
             'brand_primary_color' => '#808080',
@@ -48,22 +50,49 @@ class BookingThemeTest extends TestCase
         ]);
         $owner = $this->createOwner($barbershop);
 
-        foreach ([
-            ['booking_theme' => 'sepia', 'brand_primary_color' => '#808080'],
-            ['booking_theme' => 'light', 'brand_primary_color' => '#808080'],
-        ] as $changes) {
-            $this->actingAs($owner)
-                ->from(route('tenant.branding.edit', $barbershop, false))
-                ->put(route('tenant.branding.update', $barbershop, false), [
-                    'brand_primary_color' => $changes['brand_primary_color'],
-                    'booking_theme' => $changes['booking_theme'],
-                ])
-                ->assertRedirect(route('tenant.branding.edit', $barbershop, false))
-                ->assertSessionHasErrors();
+        $this->actingAs($owner)
+            ->from(route('tenant.branding.edit', $barbershop, false))
+            ->put(route('tenant.branding.update', $barbershop, false), [
+                'brand_primary_color' => '#808080',
+                'booking_theme' => 'sepia',
+            ])
+            ->assertRedirect(route('tenant.branding.edit', $barbershop, false))
+            ->assertSessionHasErrors('booking_theme');
 
-            $this->assertSame('#808080', $barbershop->fresh()->brand_primary_color);
-            $this->assertSame('dark', $barbershop->fresh()->booking_theme);
-        }
+        $this->assertSame('#808080', $barbershop->fresh()->brand_primary_color);
+        $this->assertSame('dark', $barbershop->fresh()->booking_theme);
+    }
+
+    public function test_dark_theme_accepts_brand_colors_when_automatic_ink_and_profile_text_remain_readable(): void
+    {
+        $barbershop = Barbershop::factory()->create([
+            'brand_primary_color' => '#496C35',
+            'booking_theme' => 'light',
+        ]);
+        $owner = $this->createOwner($barbershop);
+
+        $this->actingAs($owner)
+            ->put(route('tenant.branding.update', $barbershop, false), [
+                'brand_primary_color' => '#2E4A36',
+                'booking_theme' => 'dark',
+            ])
+            ->assertRedirect(route('tenant.branding.edit', $barbershop, false));
+
+        $this->assertSame('#2E4A36', $barbershop->fresh()->brand_primary_color);
+        $this->assertSame('dark', $barbershop->fresh()->booking_theme);
+
+        $tokens = TenantBranding::resolve($barbershop->fresh());
+        $this->assertSame('#FFFFFF', $tokens['primary_foreground']);
+        $this->assertSame('#F7F3EB', $tokens['primary_text']);
+        $preview = app(BrandingBookingPreview::class)->render($barbershop->fresh());
+        $this->assertStringContainsString('--bh-brand-primary-text: #F7F3EB', $preview);
+
+        $gray = TenantBranding::resolve(Barbershop::factory()->make([
+            'brand_primary_color' => '#808080',
+            'booking_theme' => 'light',
+        ]));
+        $this->assertSame('#191814', $gray['primary_text']);
+        $this->assertTrue(TenantBranding::primaryColorPassesContrast('#808080', 'light'));
     }
 
     private function createOwner(Barbershop $barbershop): User
