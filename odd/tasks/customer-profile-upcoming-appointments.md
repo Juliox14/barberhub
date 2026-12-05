@@ -10,8 +10,8 @@ S4. «Ambas acciones deben respetar las políticas existentes de la barbería, m
 S5. «Incluye estados vacíos, de carga y error. Conserva la identidad visual dinámica del tenant, el diseño mobile-first y la consistencia con los componentes actuales. No rediseñes nuevamente el resto del perfil.»
 
 ## Tasks
-T1 | S1–S5 | route: gentle-ai-worker (runtime context backstop) | done | implemented scoped list and signed management reuse; RED then GREEN PHP41/322, Node12; commit pending.
-T2 | S1–S5 | route: gentle-ai-verify, Risk: item 2 (signed management authority) and item 3 (shared management policy helper) | done | independent verifier PASS S1–S5; PHP41/322 and Node12; parent differential20/165 each and Chromium6 pass; commit pending.
+T1 | S1–S5 | route: gentle-ai-worker (runtime context backstop) | done | implemented scoped list and signed management reuse; RED then GREEN PHP41/322, Node12; commit a302f10.
+T2 | S1–S5 | route: gentle-ai-verify, Risk: item 2 (signed management authority) and item 3 (shared management policy helper) | done | independent verifier PASS S1–S5; PHP41/322 and Node12; parent differential20/165 each and Chromium6 pass; commit a302f10.
 T3 | S1–S5 | route: parent | done | final checks passed; user authorized all pending structured commits and local main merge, tracked in pending-work-main-integration.md.
 
 ## Log
