@@ -46,3 +46,9 @@ Thumbs.db
 
 # Temporary visual references
 /references/
+
+# Private runtime uploads and backups
+/storage/app/private/
+
+# Windows download metadata
+*:Zone.Identifier
