@@ -162,6 +162,35 @@ class PublicBookingTest extends TestCase
         $this->assertDatabaseCount('customers', 0);
     }
 
+    public function test_verified_unlinked_account_booking_creates_only_an_unlinked_customer_record(): void
+    {
+        Notification::fake();
+        [$shop, $service, $barber] = $this->context();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $summary = $this->postJson(route('public.booking.summary', $shop), $this->payload($service, $barber))
+            ->assertOk();
+        $cookie = $summary->getCookie(config('session.cookie'));
+        $this->withCredentials()->withCookie($cookie->getName(), $cookie->getValue());
+
+        $this->postJson(route('public.booking.store', $shop), ['draft_id' => $summary->json('draft_id')])
+            ->assertOk()
+            ->assertJsonPath('confirmed', true);
+
+        $appointment = Appointment::query()->sole();
+        $customer = Customer::query()->sole();
+        $this->assertSame($customer->id, $appointment->customer_id);
+        $this->assertNull($customer->user_id);
+        $this->assertSame($user->email, $customer->email);
+        $this->assertSame(0, $user->customers()->count());
+        $this->assertDatabaseHas('appointment_events', [
+            'appointment_id' => $appointment->id,
+            'customer_id' => $customer->id,
+            'actor_kind' => 'customer',
+            'actor_user_id' => $user->id,
+        ]);
+    }
+
     public function test_verified_account_can_confirm_exact_summary_once_without_guest_code(): void
     {
         Notification::fake();
@@ -297,7 +326,7 @@ class PublicBookingTest extends TestCase
         $this->assertDatabaseCount('appointment_events', 0);
     }
 
-    public function test_guest_reuses_only_the_unique_local_unlinked_contact_without_changing_it(): void
+    public function test_guest_does_not_choose_between_linked_and_unlinked_compatible_contacts(): void
     {
         Notification::fake();
         [$shop, $service, $barber] = $this->context();
@@ -315,18 +344,46 @@ class PublicBookingTest extends TestCase
         $draft = $this->postJson(route('public.booking.summary', $shop), $payload)->assertOk()->json('draft_id');
         $response = $this->postJson(route('public.booking.store', $shop), ['draft_id' => $draft])->assertOk();
 
-        $this->assertDatabaseCount('customers', 4);
-        $this->assertSame($existing->id, Appointment::query()->sole()->customer_id);
+        $this->assertDatabaseCount('customers', 5);
+        $this->assertNotContains(Appointment::query()->sole()->customer_id, [$existing->id, $linked->id, $foreign->id, $accented->id]);
+        $this->assertNull(Appointment::query()->sole()->customer->user_id);
         $this->assertSame($before, $existing->fresh()->getAttributes());
         $this->assertModelExists($linked);
         $this->assertModelExists($foreign);
         $this->assertModelExists($accented);
-        $this->assertDatabaseHas('appointment_events', ['customer_id' => $existing->id, 'actor_kind' => 'guest', 'actor_user_id' => null]);
+        $this->assertDatabaseHas('appointment_events', [
+            'customer_id' => Appointment::query()->sole()->customer_id,
+            'actor_kind' => 'guest',
+            'actor_user_id' => null,
+        ]);
         $response->assertJsonMissingPath('customer_id')->assertJsonMissingPath('user_id');
         $this->assertDatabaseCount('appointments', 1);
     }
 
-    public function test_guest_never_reuses_a_linked_or_foreign_contact(): void
+    public function test_guest_matching_uses_canonical_outer_whitespace_for_email_without_linking(): void
+    {
+        Notification::fake();
+        [$shop, $service, $barber] = $this->context();
+        $existing = Customer::factory()->for($shop)->create([
+            'name' => "\tInvitado\nCentral ",
+            'email' => "\tguest@example.com\n",
+            'phone' => '5551111111',
+        ]);
+        $this->verifyGuest($shop);
+        $payload = $this->payload($service, $barber);
+        $payload['name'] = ' Invitado   Central ';
+        $payload['email'] = ' GUEST@example.com ';
+        $draft = $this->postJson(route('public.booking.summary', $shop), $payload)->assertOk()->json('draft_id');
+
+        $this->postJson(route('public.booking.store', $shop), ['draft_id' => $draft])->assertOk();
+
+        $this->assertSame($existing->id, Appointment::query()->sole()->customer_id);
+        $this->assertNull($existing->fresh()->user_id);
+        $this->assertSame("\tguest@example.com\n", $existing->fresh()->email);
+        $this->assertSame(1, Customer::query()->count());
+    }
+
+    public function test_verified_guest_can_reuse_one_compatible_local_link_without_reassigning_it(): void
     {
         Notification::fake();
         [$shop, $service, $barber] = $this->context();
@@ -338,10 +395,12 @@ class PublicBookingTest extends TestCase
         $this->postJson(route('public.booking.store', $shop), ['draft_id' => $draft])->assertOk();
 
         $customer = Appointment::query()->sole()->customer;
-        $this->assertNotContains($customer->id, [$linked->id, $foreign->id]);
-        $this->assertNull($customer->user_id);
+        $this->assertSame($linked->id, $customer->id);
+        $this->assertSame($linked->user_id, $customer->user_id);
+        $this->assertNotSame($foreign->id, $customer->id);
         $this->assertSame($shop->id, $customer->barbershop_id);
-        $this->assertDatabaseCount('customers', 3);
+        $this->assertNotNull($customer->user_id);
+        $this->assertDatabaseCount('customers', 2);
     }
 
     public function test_ambiguous_guest_matches_are_not_merged_and_do_not_block_booking(): void

@@ -204,10 +204,12 @@ class CustomerJoinConcurrencyTest extends TestCase
             $bookingIntent = CustomerJoinIntent::issue($bookingUser, $bookingShop);
             $bookingBarber = Barber::factory()->for($bookingShop)->create();
             $bookingService = Service::factory()->for($bookingShop)->create();
-            $this->runParallelJoin($connectionName, $schema, $bookingUser, $bookingIntent, function () use ($bookingShop, $bookingBarber, $bookingService): int {
+            $bookingCustomerId = null;
+            $this->runParallelJoin($connectionName, $schema, $bookingUser, $bookingIntent, function () use ($bookingShop, $bookingBarber, $bookingService, &$bookingCustomerId): int {
                 $bookingCustomer = app(GuestCustomerResolver::class)->resolve($bookingShop, [
                     'name' => 'Booking Race', 'email' => 'booking-race@example.test', 'phone' => null,
-                ]);
+                ], emailVerified: true);
+                $bookingCustomerId = $bookingCustomer->id;
                 $appointment = Appointment::factory()
                     ->for($bookingShop)
                     ->for($bookingBarber)
@@ -218,22 +220,48 @@ class CustomerJoinConcurrencyTest extends TestCase
                 return $appointment->customer_id;
             }, expectedFailure: null);
             $this->assertSame($bookingUser->id, $bookingShop->customers()->where('email', 'booking-race@example.test')->value('user_id'));
-            $this->assertSame(1, Appointment::query()->where('barbershop_id', $bookingShop->id)->count());
+            $this->assertSame(1, $bookingShop->customers()->count());
+            $this->assertSame($bookingCustomerId, Appointment::query()->where('barbershop_id', $bookingShop->id)->sole()->customer_id);
+
+            $bookingFirstShop = Barbershop::factory()->create();
+            $bookingFirstUser = User::factory()->create(['email' => 'booking-first@example.test']);
+            $bookingFirstGuest = DB::transaction(fn (): Customer => app(GuestCustomerResolver::class)->resolve($bookingFirstShop, [
+                'name' => $bookingFirstUser->name,
+                'email' => $bookingFirstUser->email,
+                'phone' => null,
+            ], emailVerified: true));
+            $this->assertNull($bookingFirstGuest->fresh()->user_id);
+            $this->assertSame(1, $bookingFirstShop->customers()->count());
 
             $reverseOrderShop = Barbershop::factory()->create();
             $reverseOrderUser = User::factory()->create(['email' => 'reverse-order@example.test']);
             $reverseIntent = CustomerJoinIntent::issue($reverseOrderUser, $reverseOrderShop);
             Auth::loginUsingId($reverseOrderUser->id);
             $joinedWithoutCandidate = app(CustomerJoinService::class)->join($reverseIntent);
+            $linkedSnapshot = $this->sortedAttributes($joinedWithoutCandidate->fresh()->getAttributes());
+            $preference = CustomerPreference::factory()->for($joinedWithoutCandidate)->create(['preferences' => ['notes' => 'preserve after join']]);
+            $reverseBarber = Barber::factory()->for($reverseOrderShop)->create();
+            $reverseService = Service::factory()->for($reverseOrderShop)->create();
+            $reverseAppointment = Appointment::factory()
+                ->for($reverseOrderShop)
+                ->for($reverseBarber)
+                ->for($reverseService)
+                ->for($joinedWithoutCandidate)
+                ->create();
             $legacyGuest = DB::transaction(fn (): Customer => app(GuestCustomerResolver::class)->resolve($reverseOrderShop, [
                 'name' => $reverseOrderUser->name,
                 'email' => $reverseOrderUser->email,
                 'phone' => null,
-            ]));
-            $this->assertNotSame($joinedWithoutCandidate->id, $legacyGuest->id);
-            $this->assertSame($reverseOrderUser->id, $joinedWithoutCandidate->fresh()->user_id);
-            $this->assertNull($legacyGuest->fresh()->user_id);
-            $this->assertSame(2, $reverseOrderShop->customers()->count());
+            ], emailVerified: true));
+            $this->assertSame($joinedWithoutCandidate->id, $legacyGuest->id);
+            $this->assertSame($reverseOrderUser->id, $legacyGuest->fresh()->user_id);
+            $this->assertSame($linkedSnapshot, $this->sortedAttributes($legacyGuest->fresh()->getAttributes()));
+            $this->assertSame(['notes' => 'preserve after join'], $preference->fresh()->preferences);
+            $this->assertDatabaseHas('appointments', [
+                'id' => $reverseAppointment->id,
+                'customer_id' => $joinedWithoutCandidate->id,
+            ]);
+            $this->assertSame(1, $reverseOrderShop->customers()->count());
 
             $invitationShop = Barbershop::factory()->create();
             $invitationUser = User::factory()->create(['email' => 'invitation-race@example.test']);
@@ -245,6 +273,7 @@ class CustomerJoinConcurrencyTest extends TestCase
                 'expires_at' => now()->addHour(),
             ]);
             $invitationIntent = CustomerJoinIntent::issue($invitationUser, $invitationShop);
+            Auth::loginUsingId($invitationUser->id);
             $this->runParallelJoin($connectionName, $schema, $invitationUser, $invitationIntent, function () use ($invitationUser, $invitation): int {
                 app(CustomerInvitationService::class)->accept('invitation-token', $invitationUser);
 

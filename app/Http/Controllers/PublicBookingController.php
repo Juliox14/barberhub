@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\Barbershop;
-use App\Models\Customer;
 use App\Notifications\PublicBookingConfirmed;
 use App\Support\AppointmentHistory;
 use App\Support\AppointmentPushDispatcher;
@@ -204,13 +203,10 @@ final class PublicBookingController extends Controller
                     }
                     $customer = $account !== null
                         ? $barbershop->customers()->where('user_id', $account->id)->orderBy('id')->first()
-                        : $guestCustomers->resolve($barbershop, [
-                            'name' => $summary['name'], 'email' => $summary['email'], 'phone' => $summary['phone'],
-                        ]);
-                    $customer ??= Customer::create([
-                        'barbershop_id' => $barbershop->id, 'user_id' => $account?->id,
+                        : null;
+                    $customer ??= $guestCustomers->resolve($barbershop, [
                         'name' => $summary['name'], 'email' => $summary['email'], 'phone' => $summary['phone'],
-                    ]);
+                    ], emailVerified: true);
 
                     $appointment = $scheduler->schedule($barbershop, $barber, $service, $customer, $startsAt, $summary['price']);
                     $history->record(

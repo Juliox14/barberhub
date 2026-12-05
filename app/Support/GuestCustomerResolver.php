@@ -13,15 +13,17 @@ final class GuestCustomerResolver
      *
      * @param  array{name: string, email: string, phone: ?string}  $contact
      */
-    public function resolve(Barbershop $barbershop, array $contact): Customer
+    public function resolve(Barbershop $barbershop, array $contact, bool $emailVerified = false): Customer
     {
         Barbershop::query()->whereKey($barbershop->id)->lockForUpdate()->firstOrFail();
 
-        $email = mb_strtolower(trim($contact['email']));
+        $email = CustomerEmail::normalize($contact['email']);
         $name = $this->normalizeName($contact['name']);
-        $matches = $barbershop->customers()
-            ->whereNull('user_id')
-            ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+        $customerQuery = $barbershop->customers()->getQuery();
+        if (! $emailVerified) {
+            $customerQuery->whereNull('user_id');
+        }
+        $matches = CustomerEmail::whereMatches($customerQuery, $email)
             ->orderBy('id')
             ->cursor()
             ->filter(fn (Customer $customer): bool => $this->normalizeName($customer->name) === $name)

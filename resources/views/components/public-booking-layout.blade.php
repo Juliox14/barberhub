@@ -47,10 +47,16 @@
                 <span>{{ $barbershop->name }}</span>
             </a>
             <nav class="bh-public-header-actions" aria-label="Cuenta y reservas">
-                @if (request()->routeIs('public.booking.create') && auth()->user()?->customers()->where('barbershop_id', $barbershop->id)->exists())
-                    <a href="{{ route('customer.profile.show', $barbershop) }}" class="bh-public-link">Mi perfil</a>
+                @if (auth()->check())
+                    @if (auth()->user()->customers()->where('barbershop_id', $barbershop->id)->exists())
+                        <a href="{{ route('customer.profile.show', $barbershop) }}" class="bh-public-link">Mi perfil</a>
+                    @else
+                        <a href="{{ route('customer.join.show', $barbershop) }}" class="bh-public-link">Únete a {{ $barbershop->name }}</a>
+                    @endif
+                @else
+                    <a href="{{ route('customer.auth.login', $barbershop) }}" class="bh-public-link">Iniciar sesión</a>
+                    <a href="{{ route('customer.auth.register', $barbershop) }}" class="bh-public-link">Únete a {{ $barbershop->name }}</a>
                 @endif
-                <a href="{{ route('login') }}" class="bh-public-link">{{ auth()->check() ? 'Mi cuenta' : 'Iniciar sesión' }}</a>
             </nav>
         @endif
     </header>
