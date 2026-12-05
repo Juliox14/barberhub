@@ -80,6 +80,7 @@ function initializeAvailability(document, fetchImplementation) {
         let calendarDays = new Map();
         let calendarLoading = false;
         let calendarRevision = 0;
+        let shouldAutoSelectInitialDate = true;
         let calendarController;
         let calendarMonth = dateField.value.slice(0, 7);
         const createDateWrapper = (date, reason, scope) => {
@@ -135,6 +136,7 @@ function initializeAvailability(document, fetchImplementation) {
                 const wrapper = createDateWrapper(iso, calendarDays.get(iso)?.reason, 'strip');
                 wrapper.append(button);
                 button.addEventListener('click', () => {
+                    shouldAutoSelectInitialDate = false;
                     dateField.value = iso;
                     if (picker) picker.open = false;
                     return refresh();
@@ -180,6 +182,7 @@ function initializeAvailability(document, fetchImplementation) {
                 button.setAttribute('aria-pressed', String(date === dateField.value));
                 button.setAttribute('aria-label', new Intl.DateTimeFormat('es', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)));
                 button.addEventListener('click', () => {
+                    shouldAutoSelectInitialDate = false;
                     dateField.value = date;
                     refresh();
                 });
@@ -194,10 +197,11 @@ function initializeAvailability(document, fetchImplementation) {
                 const monthStart = target.toISOString().slice(0, 7);
                 if ((button.dataset.calendarMove === '-1' && previous.disabled) || (button.dataset.calendarMove === '1' && next.disabled)) return;
                 calendarMonth = monthStart;
+                shouldAutoSelectInitialDate = false;
                 loadCalendarDays();
             }));
         };
-        const loadCalendarDays = async () => {
+        const loadCalendarDays = async ({ refreshSlots = true } = {}) => {
             const service = filters.querySelector('[name="service_id"]:checked');
             const current = ++calendarRevision;
             calendarController?.abort();
@@ -248,13 +252,72 @@ function initializeAvailability(document, fetchImplementation) {
                         reason: ['closed', 'no_slots'].includes(reason) ? reason : null,
                     }));
                 }
-                calendarLoading = false;
-                if (calendarStatus) calendarStatus.textContent = [...calendarDays.values()].some(({ available }) => available) ? '' : 'No hay días con horarios disponibles en este mes.';
-                if (calendarDays.has(dateField.value) && calendarDays.get(dateField.value).available !== true) {
+                const canFallback = shouldAutoSelectInitialDate && dateField.value === dateField.min;
+                shouldAutoSelectInitialDate = false;
+                let fallbackDate = null;
+                if (canFallback && calendarDays.has(dateField.min) && calendarDays.get(dateField.min).available !== true) {
+                    const firstCandidate = new Date(`${dateField.min}T12:00:00Z`);
+                    const monthLastDate = new Date(`${monthEnd}T12:00:00Z`);
+                    const finalDate = new Date(`${dateField.max}T12:00:00Z`);
+                    const currentMonthEnd = monthLastDate < finalDate ? monthLastDate : finalDate;
+                    for (let day = new Date(firstCandidate); day <= currentMonthEnd; day.setUTCDate(day.getUTCDate() + 1)) {
+                        const candidate = day.toISOString().slice(0, 10);
+                        if (!calendarDays.has(candidate)) throw new Error('No pudimos confirmar la disponibilidad de los próximos días.');
+                        if (calendarDays.get(candidate).available === true) {
+                            fallbackDate = candidate;
+                            break;
+                        }
+                    }
+                    let scanStart = new Date(`${monthEnd}T12:00:00Z`);
+                    scanStart.setUTCDate(scanStart.getUTCDate() + 1);
+                    while (scanStart <= finalDate && !fallbackDate && calendarDays.has(scanStart.toISOString().slice(0, 10))) {
+                        const candidate = scanStart.toISOString().slice(0, 10);
+                        if (calendarDays.get(candidate).available === true) {
+                            fallbackDate = candidate;
+                            break;
+                        }
+                        scanStart.setUTCDate(scanStart.getUTCDate() + 1);
+                    }
+                    while (scanStart <= finalDate && !fallbackDate) {
+                        const scanEnd = new Date(scanStart);
+                        scanEnd.setUTCDate(scanEnd.getUTCDate() + 30);
+                        const boundedEnd = scanEnd > finalDate ? finalDate : scanEnd;
+                        const scanQuery = new URLSearchParams({ service_id: service.value, date: scanStart.toISOString().slice(0, 10), end_date: boundedEnd.toISOString().slice(0, 10) });
+                        const professional = selectedProfessional();
+                        if (professional) scanQuery.set('barber_id', professional);
+                        const scanResponse = await fetchImplementation(`${filters.dataset.availabilityUrl}?${scanQuery}`, {
+                            credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: calendarController.signal,
+                        });
+                        if (!scanResponse.ok) throw new Error('No pudimos consultar los próximos días disponibles.');
+                        const scanResult = await scanResponse.json();
+                        if (current !== calendarRevision) return;
+                        scanResult.days.forEach(({ date, available, reason }) => calendarDays.set(date, {
+                            available,
+                            reason: ['closed', 'no_slots'].includes(reason) ? reason : null,
+                        }));
+                        for (let day = new Date(scanStart); day <= boundedEnd; day.setUTCDate(day.getUTCDate() + 1)) {
+                            const candidate = day.toISOString().slice(0, 10);
+                            if (!calendarDays.has(candidate)) throw new Error('No pudimos confirmar la disponibilidad de los próximos días.');
+                            if (calendarDays.get(candidate).available === true) {
+                                fallbackDate = candidate;
+                                break;
+                            }
+                        }
+                        scanStart = new Date(boundedEnd);
+                        scanStart.setUTCDate(scanStart.getUTCDate() + 1);
+                    }
+                }
+                if (fallbackDate) {
+                    dateField.value = fallbackDate;
+                    calendarMonth = fallbackDate.slice(0, 7);
+                } else if (calendarDays.has(dateField.value) && calendarDays.get(dateField.value).available !== true) {
                     dateField.value = '';
                     load.cancel();
                 }
+                calendarLoading = false;
+                if (calendarStatus) calendarStatus.textContent = [...calendarDays.values()].some(({ available }) => available) ? '' : 'No hay días con horarios disponibles en este mes.';
                 renderDates();
+                if (fallbackDate && refreshSlots) await refresh();
             } catch (error) {
                 if (current === calendarRevision && !calendarController.signal.aborted) {
                     calendarLoading = false;
@@ -342,7 +405,7 @@ function initializeAvailability(document, fetchImplementation) {
         const refresh = async () => {
             const service = filters.querySelector('[name="service_id"]:checked');
             if (calendar && !calendarDays.has(dateField.value)) {
-                await loadCalendarDays();
+                await loadCalendarDays({ refreshSlots: false });
                 if (calendarDays.get(dateField.value)?.available !== true) {
                     load.cancel();
                     status.textContent = 'Selecciona un día disponible para consultar horarios.';
@@ -402,6 +465,7 @@ function initializeAvailability(document, fetchImplementation) {
             if (servicePanel) servicePanel.hidden = !barberId;
             if (slotPanel) slotPanel.hidden = !barberId;
             dateField.value = dateField.min;
+            shouldAutoSelectInitialDate = true;
             load.cancel();
             updatePreview();
             if (!barberId) {
@@ -541,6 +605,7 @@ function initializeAvailability(document, fetchImplementation) {
                 return;
             }
             if (event.target.name === 'service_id') {
+                if (dateField.value === dateField.min) shouldAutoSelectInitialDate = true;
                 calendarRevision++;
                 calendarController?.abort();
                 calendarDays = new Map();

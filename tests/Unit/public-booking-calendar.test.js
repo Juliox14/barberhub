@@ -35,7 +35,7 @@ function calendarFixture({ date = '2027-01-30', max = '2027-04-30', responses, f
     const slotStatus = node();
     const serviceField = node();
     const booking = node({ dataset: { emailVerified: 'true', availabilityReady: 'false' }, querySelector: (selector) => selector === '[name="service_id"]' ? serviceField : null });
-    const filters = node({ dataset: { availabilityUrl: '/availability' }, reportValidity: () => true });
+    const filters = node({ dataset: { availabilityUrl: '/availability', bookingUrl: '/book' }, reportValidity: () => true });
     filters.querySelector = (selector) => ({
         '[name="barber_id"]': barber, '[name="date"]': dateField, '[name="service_id"]:checked': service,
         '[data-date-options]': dates, '[data-date-picker]': picker, '[data-calendar-grid]': calendar,
@@ -56,7 +56,9 @@ function calendarFixture({ date = '2027-01-30', max = '2027-04-30', responses, f
         requests.push(new URL(url, 'http://localhost'));
         if (fetchOverride) return fetchOverride(url, options);
         if (new URL(url, 'http://localhost').pathname === '/broken') return { ok: false, json: async () => ({}) };
-        const query = new URL(url, 'http://localhost').searchParams;
+        const parsed = new URL(url, 'http://localhost');
+        if (parsed.pathname === '/book') return { ok: true, json: async () => ({ services: [] }) };
+        const query = parsed.searchParams;
         if (!query.has('end_date')) return { ok: true, json: async () => ({ slots }) };
         const days = responses?.(query) ?? Array.from({ length: 31 }, (_, index) => ({ date: `2027-01-${String(index + 1).padStart(2, '0')}`, available: true }));
         return { ok: true, json: async () => ({ days }) };
@@ -71,6 +73,110 @@ test('enhanced calendar removes the native date picker from focus and keeps the 
     assert.equal(page.dateField.tabIndex, -1);
     assert.equal(page.dateField.value, '2027-01-30');
     assert.ok(page.requests.some((request) => request.searchParams.get('service_id') === '4' && request.searchParams.get('barber_id') === '12'));
+});
+
+test('closed today automatically selects and loads the earliest later available date', async () => {
+    const page = calendarFixture({ date: '2027-01-30', slots: [{ starts_at: '2027-02-02T10:00', barber_id: 12, barber_name: 'Ana' }], responses: (query) => {
+        const start = new Date(`${query.get('date')}T12:00:00Z`);
+        const end = new Date(`${query.get('end_date')}T12:00:00Z`);
+        return Array.from({ length: Math.round((end - start) / 86400000) + 1 }, (_, index) => {
+            const day = new Date(start);
+            day.setUTCDate(day.getUTCDate() + index);
+            const date = day.toISOString().slice(0, 10);
+            return { date, available: date === '2027-02-02', reason: date === '2027-01-30' ? 'closed' : date === '2027-01-31' ? 'closed' : date === '2027-02-01' ? 'no_slots' : null };
+        });
+    } });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(page.dateField.value, '2027-02-02');
+    assert.equal(page.dates.querySelectorAll('button').find((button) => button.dataset.date === '2027-02-02')['aria-pressed'], 'true');
+    assert.equal(page.slotList.children.length, 1);
+    assert.equal(page.requests.filter((request) => !request.searchParams.has('end_date') && request.searchParams.get('date') === '2027-02-02').length, 1);
+});
+
+test('an earlier available in-month date is not replaced by a later cached strip date', async () => {
+    const page = calendarFixture({ date: '2027-01-30', slots: [{ starts_at: '2027-01-31T10:00', barber_id: 12, barber_name: 'Ana' }], responses: (query) => {
+        const start = new Date(`${query.get('date')}T12:00:00Z`);
+        const end = new Date(`${query.get('end_date')}T12:00:00Z`);
+        return Array.from({ length: Math.round((end - start) / 86400000) + 1 }, (_, index) => {
+            const day = new Date(start);
+            day.setUTCDate(day.getUTCDate() + index);
+            const date = day.toISOString().slice(0, 10);
+            return { date, available: ['2027-01-31', '2027-02-01', '2027-02-02'].includes(date), reason: date === '2027-01-30' ? 'closed' : null };
+        });
+    } });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(page.dateField.value, '2027-01-31');
+    assert.equal(page.dates.querySelectorAll('button').find((button) => button.dataset.date === '2027-01-31')['aria-pressed'], 'true');
+    assert.ok(page.requests.some((request) => !request.searchParams.has('end_date') && request.searchParams.get('date') === '2027-01-31'));
+});
+
+test('service changes rearm today fallback and issue only one slot request', async () => {
+    const page = calendarFixture({ date: '2027-01-30', slots: [{ starts_at: '2027-01-31T10:00', barber_id: 12, barber_name: 'Ana' }], responses: (query) => {
+        const start = new Date(`${query.get('date')}T12:00:00Z`);
+        const end = new Date(`${query.get('end_date')}T12:00:00Z`);
+        return Array.from({ length: Math.round((end - start) / 86400000) + 1 }, (_, index) => {
+            const day = new Date(start);
+            day.setUTCDate(day.getUTCDate() + index);
+            const date = day.toISOString().slice(0, 10);
+            const available = query.get('service_id') === '4' || date === '2027-01-31';
+            return { date, available, reason: date === '2027-01-30' && !available ? 'closed' : null };
+        });
+    } });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(page.dateField.value, '2027-01-30');
+    page.requests.length = 0;
+    page.service.value = '9';
+    await page.filters.listeners.change({ target: { name: 'service_id' } });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(page.dateField.value, '2027-01-31');
+    assert.equal(page.requests.filter((request) => !request.searchParams.has('end_date') && request.searchParams.get('date') === '2027-01-31').length, 1);
+    assert.equal(page.slotList.children.length, 1);
+});
+
+test('professional reset rearms fallback when the subsequent selected service has no slots today', async () => {
+    const page = calendarFixture({ date: '2027-01-30', slots: [{ starts_at: '2027-01-31T10:00', barber_id: 12, barber_name: 'Ana' }], responses: (query) => {
+        const start = new Date(`${query.get('date')}T12:00:00Z`);
+        const end = new Date(`${query.get('end_date')}T12:00:00Z`);
+        return Array.from({ length: Math.round((end - start) / 86400000) + 1 }, (_, index) => {
+            const day = new Date(start);
+            day.setUTCDate(day.getUTCDate() + index);
+            const date = day.toISOString().slice(0, 10);
+            const available = query.get('service_id') === '4' || date === '2027-01-31';
+            return { date, available, reason: date === '2027-01-30' && !available ? 'closed' : null };
+        });
+    } });
+    await new Promise((resolve) => setImmediate(resolve));
+    page.requests.length = 0;
+    await page.barber.listeners.change({ target: page.barber });
+    assert.equal(page.dateField.value, '2027-01-30');
+    page.service.value = '9';
+    await page.filters.listeners.change({ target: { name: 'service_id' } });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(page.dateField.value, '2027-01-31');
+    assert.equal(page.requests.filter((request) => !request.searchParams.has('end_date') && request.searchParams.get('date') === '2027-01-31').length, 1);
+});
+
+test('no-slots today scans bounded ranges across year boundary and selects the earliest available future date', async () => {
+    const page = calendarFixture({ date: '2027-12-31', max: '2028-03-30', slots: [{ starts_at: '2028-02-12T10:00', barber_id: 12, barber_name: 'Ana' }], responses: (query) => {
+        const start = new Date(`${query.get('date')}T12:00:00Z`);
+        const end = new Date(`${query.get('end_date')}T12:00:00Z`);
+        return Array.from({ length: Math.round((end - start) / 86400000) + 1 }, (_, index) => {
+            const day = new Date(start);
+            day.setUTCDate(day.getUTCDate() + index);
+            const date = day.toISOString().slice(0, 10);
+            return { date, available: date === '2028-02-12', reason: date === '2027-12-31' ? 'no_slots' : null };
+        });
+    } });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(page.dateField.value, '2028-02-12');
+    assert.equal(page.dates.querySelectorAll('button').find((button) => button.dataset.date === '2028-02-12')['aria-pressed'], 'true');
+    assert.ok(page.requests.every((request) => !request.searchParams.has('end_date') || (new Date(`${request.searchParams.get('end_date')}T12:00:00Z`) - new Date(`${request.searchParams.get('date')}T12:00:00Z`)) / 86400000 <= 30));
+    assert.ok(page.requests.some((request) => !request.searchParams.has('end_date') && request.searchParams.get('date') === '2028-02-12'));
 });
 
 test('an available date remains selectable and renders the existing slot response', async () => {
