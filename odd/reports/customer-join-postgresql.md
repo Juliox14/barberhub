@@ -70,6 +70,42 @@ Phase 1 does not change `users` constraints or account registration behavior. It
 - Multiple unlinked rows per email remain valid stored data and can block a new join. Existing valid links are returned without claiming additional histories.
 - Existing unverified links, the legacy `customer` membership and historical fields remain untouched. The verification transition belongs to phase 2.
 
+## Disconnected service contract
+
+`CustomerJoinIntent::issue($user, $barbershop)` issues an internally signed, purpose/user/shop/canonical-email-bound token with a 15-minute expiry. `CustomerJoinIntent::fromToken($token)` reconstructs a token but does not authorize it. `CustomerJoinService::join($intent)` resolves the authenticated guard user and rechecks persisted verification, current shop status and signature/bindings inside the transaction. No HTTP endpoint is registered. A future controller must issue/submit the intent only as part of an explicit, CSRF-protected incorporation action; loading a page, logging in or reserving must not call join.
+
+The lock order is shop, authenticated user, then linked/candidate customer rows (candidate order by id). The shared shop row serializes service joins with guest resolution. Existing valid links are returned before searching other matching histories. New links reject multiple matches or a match owned by another account. Existing customer fields/relations are not copied from the global profile; linking changes user_id (and normal model timestamps) only. New rows use the persisted user identity.
+
+The transaction permits up to three Laravel concurrency attempts. A violation of the named PostgreSQL shop/user unique constraint fails closed with `customer_link_conflict`; other query exceptions propagate. This is not a promise to recover every legacy-writer collision transparently.
+
 ## Phase 1 execution evidence
 
-Pending implementation and independent verification. Record actual commands, successes, failures and skipped checks here before closure; do not infer concurrency guarantees from SQLite.
+Writer test-first evidence: initial focused RED was missing CustomerJoinIntent; initial GREEN was 7 tests/32 assertions. Parent requested stronger rollback/collision/isolation coverage. The collision branch then had an observed PostgreSQL RED (native named-constraint QueryException, 1 test/19 assertions) before fail-closed handling was implemented.
+
+Final writer self-checks:
+
+- `php artisan test --compact tests/Feature/CustomerJoinServiceTest.php`: 9 passed, 45 assertions.
+- First PostgreSQL invocation without DB_DATABASE override failed setup because phpunit supplied `:memory:` as the database. No live migration was run. Corrected command below passed.
+- `DB_CONNECTION=pgsql DB_DATABASE=barberhub APP_URL=http://localhost php artisan test --compact tests/Feature/CustomerJoinConcurrencyTest.php`: 1 passed, 59 assertions, actual application migrations and synthetic extras in a random owned schema, cleanup asserted.
+- Pint with the seven exact allowed PHP paths: passed. Unscoped dirty formatting was avoided because a human-owned untracked controller exists outside this feature.
+- `php -l` on all seven feature PHP files: passed.
+
+The PostgreSQL fixture uses actual application migrations and schema-local additions, not a full clone of the live database. It reproduces customer auditing and appointment tenant/time/status checks (including confirmed). Membership history, critical notifications and noncustomer audit triggers are intentionally omitted because the disconnected service does not write those tables. These omissions prevent claiming complete live-schema parity.
+
+The reverse-order legacy guest-resolution probe demonstrates another unlinked customer can be created after joining. This remains an observed integration limitation, not a silently changed public behavior. Interleavings cover real invitation acceptance and guest resolution but not every public booking action. Do not equate the representative tests with future public-flow guarantees.
+
+## Parent checks and remaining proof
+
+- Parent PostgreSQL replay: 1 passed, 59 assertions, exit 0.
+- Whole working-tree SQLite suite: 896 tests, 893 passed, 2 skipped, 1 failure, 7878 assertions, exit 1. The failure is `LandingPageTest::test_guests_can_view_landing_content_and_authentication_links`, expecting the previous landing copy in human-owned pre-existing edits.
+- Causality probe in a baseline scratch copy: baseline LandingPageTest 2 passed/12 assertions (exit 0); overlaying only the pre-existing welcome/landing views reproduced the same failure (2 tests, 1 passed, 1 failed, 6 assertions, exit 1). No onboarding files were needed to reproduce it.
+- The subsequent full scratch candidate suite also reported 893 passed/2 skipped/1 identical landing failure (exit 1). Restored welcome source hash matches the baseline, but the scratch compiled Blade cache still contains the overlaid landing. This attempt is NOT a clean full-suite pass; no additional repair/retry was attempted after the bounded setup corrections.
+- Scratch setup failures were observed and retained: Composer symlink classmaps initially loaded parent application files; realpath-normalized classmap/PSR-4 rebinding fixed reflection checks. Git archive omitted ignored Laravel writable directories; creating those only in the temporary copy fixed the next setup error.
+- Independent verifier: initial symlink-based focused passes were invalid for scratch-candidate isolation. Its permitted corrected setup stopped before probes with `ReflectionException: Class App\\Support\\CustomerJoinService does not exist`. Zero valid independent SQLite/PostgreSQL probes; no further automatic relaunch. A new explicitly authorized bounded verification is required before claiming independent approval.
+- Read-only postcheck of public: still 38 applied migrations, 15 users, 14 customers/5 linked, 14 appointments, 31 appointment events and 5 invitations. The prepared unique constraint is absent from public; zero `customer_join_test_%` schemas remain. Counts are supporting evidence, not a cryptographic assertion that every live row is unchanged.
+
+**Status:** implemented and self-tested, with PostgreSQL replay by the parent; independent verification incomplete. The human explicitly selected "Cerrar el informe con verificación pendiente" rather than authorizing another verifier attempt. No further attempt is authorized now. No public-flow activation or live migration. Do not report full phase-1 verification or proceed to phase 2 on these results.
+
+## Proposed phase 2 (not authorized here)
+
+First complete the independent phase-1 verification. Then implement purpose/operation-bound contextual account verification and transition existing unverified clients without synthetic verification or history loss. Plan auth redirects and a minimal existing-shop chooser, keeping staff/customer permissions separate and legacy membership data unchanged. Integrate explicit joining through the common service only alongside complete verification/context handling. Guest booking/invitations need their own writer/interleaving tests before removing implicit booking linkage; preserve session rotation and 2FA policies. Inactive-shop history read-only and privacy opt-out belong to the agreed corresponding phase, not this disconnected foundation.
