@@ -19,13 +19,13 @@ class PasswordFeedbackTest extends TestCase
 
     public function test_new_password_feedback_is_rendered_inside_each_of_the_seven_password_forms(): void
     {
-        $this->assertPasswordFeedbackForm($this->get('/register'));
+        $barbershop = Barbershop::factory()->create();
+        $this->assertPasswordFeedbackForm($this->get(route('customer.auth.register', $barbershop, false)));
 
         $resetUser = User::factory()->create();
         $resetToken = Password::broker()->createToken($resetUser);
         $this->assertPasswordFeedbackForm($this->get(route('password.reset', $resetToken).'?email='.$resetUser->email));
 
-        $barbershop = Barbershop::factory()->create();
         $owner = User::factory()->unverified()->create();
         Membership::factory()->for($owner)->for($barbershop)->create([
             'role' => Membership::ROLE_OWNER,
@@ -45,7 +45,8 @@ class PasswordFeedbackTest extends TestCase
 
         $customer = Customer::factory()->for($barbershop)->create(['email' => 'new-customer-feedback@example.com']);
         $issued = app(CustomerInvitationService::class)->issue($owner, $barbershop, $customer, $customer->email);
-        $this->assertPasswordFeedbackForm($this->get(route('customer-invitations.show', $issued['token'])));
+        $invitationRedirect = $this->get(route('customer-invitations.show', $issued['token']))->assertRedirect();
+        $this->assertPasswordFeedbackForm($this->get($invitationRedirect->headers->get('Location')));
 
         $account = User::factory()->create();
         $this->actingAs($account);
@@ -66,12 +67,22 @@ class PasswordFeedbackTest extends TestCase
     private function assertPasswordFeedbackForm(TestResponse $response, string $tone = 'dark'): void
     {
         $response->assertOk()
-            ->assertSee('La contraseña debe tener al menos 12 caracteres', false)
             ->assertSee('data-password-requirements', false)
-            ->assertSee('data-tone="'.$tone.'"', false)
-            ->assertSee('<ul class="mt-2 hidden space-y-1"', false);
+            ->assertSee('data-tone="'.$tone.'"', false);
 
-        preg_match_all('/<form\\b[^>]*>.*?<\\/form>/s', $response->getContent(), $forms);
+        $content = $response->getContent();
+        $isCompactFeedback = str_contains($content, 'class="bh-auth-password-requirements"');
+        if ($isCompactFeedback) {
+            foreach (['length', 'uppercase', 'lowercase', 'number', 'symbol'] as $requirement) {
+                $response->assertSee('data-password-requirement="'.$requirement.'"', false);
+            }
+            $response->assertSee('data-requirement-state', false);
+        } else {
+            $response->assertSee('La contraseña debe tener al menos 12 caracteres', false)
+                ->assertSee('<ul class="mt-2 hidden space-y-1"', false);
+        }
+
+        preg_match_all('/<form\\b[^>]*>.*?<\\/form>/s', $content, $forms);
         $feedbackForms = array_filter($forms[0], fn (string $form): bool => str_contains($form, 'data-password-requirements'));
 
         $this->assertCount(1, $feedbackForms);

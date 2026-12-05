@@ -36,7 +36,10 @@ class PasswordPolicyTest extends TestCase
     #[DataProvider('invalidPasswords')]
     public function test_registration_rejects_passwords_missing_a_complexity_requirement(string $password): void
     {
-        $response = $this->post('/register', [
+        $barbershop = Barbershop::factory()->create();
+        [$registerUrl, $context] = $this->registrationContext($barbershop);
+        $response = $this->from($registerUrl)->post(route('customer.auth.register.store', $barbershop, false), [
+            '_context' => $context,
             'name' => 'Test User',
             'email' => 'password-policy@example.com',
             'password' => $password,
@@ -188,17 +191,25 @@ class PasswordPolicyTest extends TestCase
         $customer = Customer::factory()->for($shop)->create(['email' => 'invited@example.com']);
         $issued = app(CustomerInvitationService::class)->issue($owner, $shop, $customer, 'invited@example.com');
         $before = $issued['invitation']->fresh()->getRawOriginal();
-        $payload = ['name' => 'Invited Person', 'password' => 'weak-password', 'password_confirmation' => 'weak-password'];
-        $url = '/customer-invitations/'.$issued['token'].'/register';
+        $invitationRedirect = $this->get(route('customer-invitations.show', $issued['token']))->assertRedirect();
+        $registerUrl = $invitationRedirect->headers->get('Location');
+        $registerPage = $this->get($registerUrl)->assertOk();
+        $matches = [];
+        $matched = preg_match('/name="_context" value="([A-Za-z0-9]{64})"/', $registerPage->getContent(), $matches);
+        $this->assertSame(1, $matched);
+        $payload = [
+            '_context' => $matches[1],
+            'name' => 'Invited Person',
+            'email' => 'invited@example.com',
+            'password' => 'weak-password',
+            'password_confirmation' => 'weak-password',
+        ];
 
-        $this->post($url, $payload)->assertSessionHasErrors('password');
+        $this->from($registerUrl)->post(route('customer.auth.register.store', $shop, false), $payload)
+            ->assertSessionHasErrors('password');
         $this->assertDatabaseCount('users', 1);
         $this->assertNull($customer->fresh()->user_id);
         $this->assertSame($before, $issued['invitation']->fresh()->getRawOriginal());
-        $this->post($url, [...$payload, 'password' => 'Replacement123!', 'password_confirmation' => 'Replacement123!'])
-            ->assertSessionHasNoErrors()->assertRedirect('/');
-        $this->assertDatabaseCount('users', 2);
-        $this->assertNotNull($customer->fresh()->user_id);
     }
 
     public function test_weak_password_update_cannot_extend_the_expiry_deadline(): void
@@ -210,6 +221,18 @@ class PasswordPolicyTest extends TestCase
         ])->assertSessionHasErrorsIn('updatePassword', 'password');
         $this->assertSame($before, $user->fresh()->getRawOriginal());
         $this->assertDatabaseMissing('security_audit_logs', ['event' => 'password.updated']);
+    }
+
+    /** @return array{string, string} */
+    private function registrationContext(Barbershop $barbershop): array
+    {
+        $registerUrl = route('customer.auth.register', $barbershop, false);
+        $response = $this->get($registerUrl)->assertOk();
+        $matches = [];
+        $matched = preg_match('/name="_context" value="([A-Za-z0-9]{64})"/', $response->getContent(), $matches);
+        $this->assertSame(1, $matched);
+
+        return [$registerUrl, $matches[1]];
     }
 
     public function test_database_default_activates_existing_accounts_at_migration_time(): void

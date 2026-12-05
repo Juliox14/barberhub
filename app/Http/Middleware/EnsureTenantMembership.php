@@ -31,6 +31,7 @@ final class EnsureTenantMembership
         $hasMembership = $user->memberships()
             ->where('barbershop_id', $barbershop->id)
             ->where('status', Membership::STATUS_ACTIVE)
+            ->whereIn('role', [Membership::ROLE_OWNER, Membership::ROLE_ADMIN, Membership::ROLE_BARBER])
             ->exists();
 
         if (! $hasMembership) {

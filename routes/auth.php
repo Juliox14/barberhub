@@ -12,6 +12,7 @@ use App\Http\Controllers\Auth\SessionStatusController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\CompleteBarberInvitationController;
 use App\Http\Controllers\CompleteOwnerInvitationController;
+use App\Http\Controllers\CustomerAccessController;
 use App\Http\Controllers\CustomerInvitationController;
 use App\Http\Middleware\EnsureAdaptiveRecaptcha;
 use Illuminate\Support\Facades\Route;
@@ -21,14 +22,10 @@ Route::get('customer-invitations/{token}', [CustomerInvitationController::class,
 Route::post('customer-invitations/{token}/register', [CustomerInvitationController::class, 'register'])
     ->name('customer-invitations.register');
 
-Route::middleware('guest')->group(function () {
-    Route::get('register', [RegisteredUserController::class, 'create'])
-        ->middleware(EnsureAdaptiveRecaptcha::class)
-        ->name('register');
+Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
+Route::post('register', [RegisteredUserController::class, 'store'])->name('register.store');
 
-    Route::post('register', [RegisteredUserController::class, 'store'])
-        ->middleware(EnsureAdaptiveRecaptcha::class)
-        ->name('register.store');
+Route::middleware('guest')->group(function () {
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->middleware(EnsureAdaptiveRecaptcha::class)
@@ -76,6 +73,11 @@ Route::get('session/status', [SessionStatusController::class, 'show'])
     ->name('session.status');
 
 Route::middleware('auth')->group(function () {
+    Route::get('customer-access', [CustomerAccessController::class, 'show'])
+        ->name('customer.access.show');
+    Route::get('customer-access/barbershops', [CustomerAccessController::class, 'selector'])
+        ->name('customer.access.selector');
+
     Route::post('customer-invitations/{token}/accept', [CustomerInvitationController::class, 'accept'])
         ->name('customer-invitations.accept');
 
@@ -102,3 +104,4 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__.'/two-factor.php';
+require __DIR__.'/customer-auth.php';

@@ -15,18 +15,31 @@ final class TwoFactorLogin
 
     public function begin(Request $request, User $user, bool $authenticated = false): void
     {
-        $request->session()->put(self::PENDING_KEY, [
+        $contextToken = app(CustomerAuthContext::class)->tokenFromRequest($request);
+        $request->session()->put($this->pendingKey($contextToken), [
             ...$this->fingerprint($user),
             'session_id' => $request->session()->getId(),
             'created_at' => now()->timestamp,
             'authenticated' => $authenticated,
             'remember' => $request->boolean('remember'),
+            'context_token' => $contextToken,
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    public function pendingFor(Request $request): array
+    {
+        $contextToken = app(CustomerAuthContext::class)->tokenFromRequest($request);
+        $pending = $request->session()->get($this->pendingKey($contextToken));
+        abort_unless(is_array($pending), 419);
+
+        return $pending;
     }
 
     public function pendingUser(Request $request): User
     {
-        $pending = $request->session()->get(self::PENDING_KEY);
+        $contextToken = app(CustomerAuthContext::class)->tokenFromRequest($request);
+        $pending = $this->pendingFor($request);
         abort_unless(is_array($pending)
             && ($pending['session_id'] ?? null) === $request->session()->getId()
             && is_int($pending['created_at'] ?? null)
@@ -37,6 +50,13 @@ final class TwoFactorLogin
         abort_unless($user !== null && $this->twoFactor->enabled($user)
             && $this->matches($pending, $user)
             && (! ($pending['authenticated'] ?? false) || $request->user()?->getAuthIdentifier() === $user->getKey()), 419);
+
+        if (is_string($pending['context_token'] ?? null)) {
+            abort_unless(app(CustomerAuthContext::class)->tokenFromRequest($request) === $pending['context_token'], 419);
+            $contexts = app(CustomerAuthContext::class);
+            $barbershop = $contexts->barbershopForToken($pending['context_token']);
+            $contexts->requireToken($pending['context_token'], $barbershop, [CustomerAuthContext::LOGIN], $user);
+        }
 
         return $user;
     }
@@ -50,8 +70,25 @@ final class TwoFactorLogin
 
     public function markVerified(Request $request, User $user): void
     {
+        $contextToken = app(CustomerAuthContext::class)->tokenFromRequest($request);
         $request->session()->put(self::VERIFIED_KEY, $this->fingerprint($user));
-        $request->session()->forget(self::PENDING_KEY);
+        $request->session()->forget($this->pendingKey($contextToken));
+    }
+
+    public function contextToken(Request $request): ?string
+    {
+        $contextToken = app(CustomerAuthContext::class)->tokenFromRequest($request);
+        $pending = $request->session()->get($this->pendingKey($contextToken));
+
+        return is_array($pending) && is_string($pending['context_token'] ?? null)
+            ? $pending['context_token']
+            : null;
+    }
+
+    public function forgetPending(Request $request): void
+    {
+        $contextToken = app(CustomerAuthContext::class)->tokenFromRequest($request);
+        $request->session()->forget($this->pendingKey($contextToken));
     }
 
     public function beginEnrollment(Request $request, User $user): void
@@ -92,6 +129,13 @@ final class TwoFactorLogin
     }
 
     /** @param array<string, mixed> $proof */
+    private function pendingKey(?string $contextToken): string
+    {
+        return is_string($contextToken)
+            ? self::PENDING_KEY.'.customer.'.hash_hmac('sha256', $contextToken, (string) config('app.key'))
+            : self::PENDING_KEY;
+    }
+
     private function matches(array $proof, User $user): bool
     {
         foreach ($this->fingerprint($user) as $key => $value) {

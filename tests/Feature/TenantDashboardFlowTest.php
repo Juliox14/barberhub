@@ -61,13 +61,17 @@ class TenantDashboardFlowTest extends TestCase
             ->assertRedirect(route('tenant.dashboard', $activeBarbershop, false));
     }
 
-    public function test_dashboard_is_forbidden_without_active_membership_or_platform_admin(): void
+    public function test_dashboard_redirects_role_only_user_to_safe_customer_access_without_staff_access(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
+        $barbershop = Barbershop::factory()->create();
 
         $this->actingAs($user)
             ->get('/dashboard')
-            ->assertForbidden();
+            ->assertRedirect(route('customer.access.show', absolute: false));
+
+        $this->get(route('tenant.dashboard', $barbershop, false))->assertForbidden();
+        $this->assertDatabaseCount('memberships', 0);
     }
 
     public function test_tenant_dashboard_denies_user_with_no_or_other_barbershop_membership(): void

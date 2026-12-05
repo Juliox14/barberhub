@@ -8,6 +8,9 @@ use App\Models\Barbershop;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Support\AccountLoginGuard;
+use App\Support\CustomerAccountVerification;
+use App\Support\CustomerAuthContext;
+use App\Support\CustomerDestination;
 use App\Support\CustomerInvitationService;
 use App\Support\SecurityAuditLogger;
 use App\Support\SingleDeviceSession;
@@ -20,6 +23,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class AuthenticatedSessionController extends Controller
 {
@@ -35,10 +39,40 @@ class AuthenticatedSessionController extends Controller
         ]);
     }
 
+    public function createCustomer(Request $request, Barbershop $barbershop, CustomerAuthContext $contexts): Response
+    {
+        $contextToken = $request->query->has('context')
+            ? $request->query('context')
+            : $contexts->issue($barbershop, CustomerAuthContext::LOGIN);
+        abort_unless(is_string($contextToken), 419);
+        $contexts->requireToken($contextToken, $barbershop, [CustomerAuthContext::LOGIN]);
+
+        return response()->view('customer-auth.login', [
+            'barbershop' => $barbershop,
+            'contextToken' => $contextToken,
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function storeCustomer(LoginRequest $request, Barbershop $barbershop, CustomerAuthContext $contexts, CustomerInvitationService $invitations, SingleDeviceSession $sessions, SecurityAuditLogger $auditLogger, AccountLoginGuard $loginGuard): Response|View
+    {
+        $contextToken = $contexts->tokenFromRequest($request);
+        abort_unless($contextToken !== null, 419);
+        $contexts->requireToken($contextToken, $barbershop, [CustomerAuthContext::LOGIN]);
+        $user = $request->authenticate($sessions, $auditLogger, $loginGuard);
+        $contexts->bindUser($contextToken, $barbershop, $user);
+        if (app(TwoFactorAuthentication::class)->enabled($user)) {
+            app(TwoFactorLogin::class)->begin($request, $user);
+
+            return redirect()->route('two-factor.challenge', ['context' => $contextToken]);
+        }
+
+        return $this->finishAuthentication($request, $user, $request->boolean('remember'), $invitations, $sessions, $loginGuard);
+    }
+
     /**
      * Handle an incoming authentication request.
      */
-    public function store(LoginRequest $request, CustomerInvitationService $invitations, SingleDeviceSession $sessions, SecurityAuditLogger $auditLogger, AccountLoginGuard $loginGuard): RedirectResponse|View
+    public function store(LoginRequest $request, CustomerInvitationService $invitations, SingleDeviceSession $sessions, SecurityAuditLogger $auditLogger, AccountLoginGuard $loginGuard): Response|View
     {
         $request->session()->forget([SingleDeviceSession::PENDING_KEY, TwoFactorLogin::PENDING_KEY, TwoFactorLogin::VERIFIED_KEY]);
         $user = $request->authenticate($sessions, $auditLogger, $loginGuard);
@@ -51,9 +85,9 @@ class AuthenticatedSessionController extends Controller
         return $this->finishAuthentication($request, $user, $request->boolean('remember'), $invitations, $sessions, $loginGuard);
     }
 
-    public function finishAuthentication(Request $request, User $user, bool $remember, CustomerInvitationService $invitations, SingleDeviceSession $sessions, AccountLoginGuard $loginGuard): RedirectResponse|View
+    public function finishAuthentication(Request $request, User $user, bool $remember, CustomerInvitationService $invitations, SingleDeviceSession $sessions, AccountLoginGuard $loginGuard): Response|View
     {
-        return DB::transaction(function () use ($request, $user, $remember, $invitations, $sessions, $loginGuard): RedirectResponse|View {
+        return DB::transaction(function () use ($request, $user, $remember, $invitations, $sessions, $loginGuard): Response|View {
             $lockedUser = User::query()->lockForUpdate()->findOrFail($user->getKey());
             abort_unless(hash_equals($user->password, $lockedUser->password)
                 && (int) $user->security_session_version === (int) $lockedUser->security_session_version, 419);
@@ -77,9 +111,16 @@ class AuthenticatedSessionController extends Controller
                     'password_fingerprint' => $user->password,
                     'security_session_version' => $expectedVersion,
                     'created_at' => now()->timestamp,
+                    'context_token' => app(CustomerAuthContext::class)->tokenFromRequest($request),
                 ]);
 
-                return view('auth.login', ['sessionConflict' => true]);
+                $contextToken = app(CustomerAuthContext::class)->tokenFromRequest($request);
+
+                return response()->view($contextToken === null ? 'auth.login' : 'customer-auth.session-conflict', [
+                    'sessionConflict' => true,
+                    'contextToken' => $contextToken,
+                    'barbershop' => $contextToken === null ? null : app(CustomerAuthContext::class)->barbershopForToken($contextToken),
+                ])->header('Cache-Control', 'no-store, private');
             }
 
             $request->session()->put(SingleDeviceSession::OWNER_TOKEN_KEY, $ownerToken);
@@ -92,6 +133,36 @@ class AuthenticatedSessionController extends Controller
 
     private function redirectAuthenticatedUser(Request $request, CustomerInvitationService $invitations, User $user): RedirectResponse
     {
+        $contextToken = app(CustomerAuthContext::class)->tokenFromRequest($request);
+        if ($contextToken !== null) {
+            $contexts = app(CustomerAuthContext::class);
+            $barbershop = $contexts->barbershopForToken($contextToken);
+            $context = $contexts->requireToken($contextToken, $barbershop, [CustomerAuthContext::LOGIN, CustomerAuthContext::REGISTRATION], $user);
+            if ($user->email_verified_at === null) {
+                app(CustomerAccountVerification::class)->issue($request, $barbershop, $user, $contextToken);
+
+                return redirect()->route('customer.auth.verification.notice', [
+                    'barbershop' => $barbershop,
+                    'context' => $contextToken,
+                ])->with('status', 'Si la cuenta necesita verificación, enviaremos un código al correo asociado.');
+            }
+
+            if ($contexts->hasInvitationIntent($contextToken, $barbershop, $user)) {
+                $invitationToken = $contexts->invitationIntent($contextToken, $barbershop, $user);
+                abort_unless($invitationToken !== null, 410);
+
+                return redirect()->route('customer-invitations.show', ['token' => $invitationToken]);
+            }
+
+            if ($context['operation'] === CustomerAuthContext::REGISTRATION) {
+                return redirect()->route('customer.join.show', ['barbershop' => $barbershop]);
+            }
+
+            $destination = CustomerDestination::forBarbershop($user, $barbershop);
+
+            return redirect()->route($destination['route'], $destination['parameters']);
+        }
+
         $intendedUrl = $request->session()->pull('url.intended');
         $invitationPath = $invitations->intendedPathForUser($intendedUrl, $user);
 
@@ -99,9 +170,21 @@ class AuthenticatedSessionController extends Controller
             return redirect()->to($invitationPath);
         }
 
-        $destination = TenantDashboard::destinationFor($user);
+        $destination = CustomerDestination::forUser($user);
 
-        abort_if($destination === null, 403, 'Todavía no tienes una barbería activa asignada.');
+        abort_if($destination === null, 403, 'No hay un destino disponible para esta cuenta.');
+
+        if ($destination['route'] === 'customer.auth.verification.notice') {
+            $barbershop = $destination['parameters']['barbershop'];
+            $contextToken = app(CustomerAuthContext::class)->issue($barbershop, CustomerAuthContext::VERIFICATION);
+            app(CustomerAuthContext::class)->bindUser($contextToken, $barbershop, $user);
+            app(CustomerAccountVerification::class)->issue($request, $barbershop, $user, $contextToken);
+
+            return redirect()->route($destination['route'], [
+                ...$destination['parameters'],
+                'context' => $contextToken,
+            ]);
+        }
 
         if ($intendedUrl !== null) {
             $allowedIntendedPath = $this->allowedIntendedDashboardPath($intendedUrl, $user);
@@ -167,11 +250,14 @@ class AuthenticatedSessionController extends Controller
 
     public function confirmSessionTransfer(Request $request, SingleDeviceSession $sessions, CustomerInvitationService $invitations, SecurityAuditLogger $auditLogger, AccountLoginGuard $loginGuard): RedirectResponse
     {
-        $pending = $request->session()->pull(SingleDeviceSession::PENDING_KEY);
+        $pending = $request->session()->get(SingleDeviceSession::PENDING_KEY);
 
         return DB::transaction(function () use ($request, $sessions, $invitations, $auditLogger, $loginGuard, $pending): RedirectResponse {
             abort_unless(
                 is_array($pending)
+                && (($pending['context_token'] ?? null) === null
+                    ? $request->input('_context') === null
+                    : is_string($pending['context_token']) && hash_equals($pending['context_token'], (string) $request->input('_context')))
                 && ($pending['session_id'] ?? null) === $request->session()->getId()
                 && is_int($pending['created_at'] ?? null)
                 && $pending['created_at'] >= now()->subMinutes(10)->timestamp,
@@ -188,6 +274,12 @@ class AuthenticatedSessionController extends Controller
                 419,
             );
 
+            if (is_string($pending['context_token'] ?? null)) {
+                $contexts = app(CustomerAuthContext::class);
+                $barbershop = $contexts->barbershopForToken($pending['context_token']);
+                $contexts->requireToken($pending['context_token'], $barbershop, [CustomerAuthContext::LOGIN, CustomerAuthContext::REGISTRATION], $user);
+            }
+
             abort_unless(
                 ! app(TwoFactorAuthentication::class)->enabled($user)
                     || (($pending['two_factor_verified'] ?? false) === true
@@ -203,7 +295,11 @@ class AuthenticatedSessionController extends Controller
                 419,
             );
 
+            $request->session()->forget(SingleDeviceSession::PENDING_KEY);
             $request->session()->put(SingleDeviceSession::OWNER_TOKEN_KEY, $ownerToken);
+            if (is_string($pending['context_token'] ?? null)) {
+                $request->merge(['_context' => $pending['context_token']]);
+            }
             $user->refresh();
             Auth::login($user, (bool) ($pending['remember'] ?? false));
             $auditLogger->record('session.transfer_confirmed', $user, $user, request: $request);
@@ -214,7 +310,21 @@ class AuthenticatedSessionController extends Controller
 
     public function cancelSessionTransfer(Request $request): RedirectResponse
     {
+        $pending = $request->session()->get(SingleDeviceSession::PENDING_KEY);
+        abort_unless(is_array($pending)
+            && (($pending['context_token'] ?? null) === null
+                ? $request->input('_context') === null
+                : is_string($pending['context_token']) && hash_equals($pending['context_token'], (string) $request->input('_context'))), 419);
         $request->session()->forget(SingleDeviceSession::PENDING_KEY);
+        if (is_array($pending) && is_string($pending['context_token'] ?? null)) {
+            try {
+                $barbershop = app(CustomerAuthContext::class)->barbershopForToken($pending['context_token']);
+
+                return redirect()->route('customer.auth.login', ['barbershop' => $barbershop]);
+            } catch (\Throwable) {
+                // Fall back to the global staff login when the contextual operation expired.
+            }
+        }
 
         return redirect()->route('login');
     }

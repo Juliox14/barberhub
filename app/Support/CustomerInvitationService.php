@@ -7,9 +7,7 @@ use App\Models\Customer;
 use App\Models\CustomerInvitation;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -22,14 +20,26 @@ final class CustomerInvitationService
     public function issue(User $issuer, Barbershop $barbershop, Customer $customer, string $email): array
     {
         $token = Str::random(64);
-        $invitation = CustomerInvitation::query()->create([
-            'barbershop_id' => $barbershop->id,
-            'customer_id' => $customer->id,
-            'issued_by' => $issuer->id,
-            'email' => Str::lower($email),
-            'token_hash' => hash('sha256', $token),
-            'expires_at' => now()->addHours(48),
-        ]);
+        $invitation = DB::transaction(function () use ($issuer, $barbershop, $customer, $email, $token): CustomerInvitation {
+            $lockedBarbershop = Barbershop::query()->whereKey($barbershop->id)->lockForUpdate()->firstOrFail();
+            abort_unless($lockedBarbershop->status === Barbershop::STATUS_ACTIVE, 404);
+            $lockedIssuer = User::query()->whereKey($issuer->id)->lockForUpdate()->firstOrFail();
+            $lockedCustomer = Customer::query()
+                ->where('barbershop_id', $lockedBarbershop->id)
+                ->whereKey($customer->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            abort_if($lockedCustomer->user_id !== null, 409, 'Esta ficha de cliente ya está vinculada a una cuenta.');
+
+            return CustomerInvitation::query()->create([
+                'barbershop_id' => $lockedBarbershop->id,
+                'customer_id' => $lockedCustomer->id,
+                'issued_by' => $lockedIssuer->id,
+                'email' => CustomerEmail::normalize($email),
+                'token_hash' => hash('sha256', $token),
+                'expires_at' => now()->addHours(48),
+            ]);
+        }, attempts: 3);
 
         return ['invitation' => $invitation, 'token' => $token];
     }
@@ -77,105 +87,58 @@ final class CustomerInvitationService
 
     public function accept(string $token, User $user): CustomerInvitation
     {
-        return DB::transaction(function () use ($token, $user): CustomerInvitation {
-            $invitation = $this->activeQuery($token)->lockForUpdate()->first();
+        $snapshot = $this->activeQuery($token)->first();
 
-            if ($invitation === null) {
-                throw new HttpException(410, 'La invitación venció o ya fue utilizada.');
+        if ($snapshot === null) {
+            throw new HttpException(410, 'La invitación venció o ya fue utilizada.');
+        }
+
+        return DB::transaction(function () use ($token, $user, $snapshot): CustomerInvitation {
+            $barbershop = Barbershop::query()->whereKey($snapshot->barbershop_id)->lockForUpdate()->first();
+
+            if ($barbershop === null || $barbershop->status !== Barbershop::STATUS_ACTIVE) {
+                throw new HttpException(410, 'La invitación ya no está disponible.');
             }
 
-            if (! $this->emailsMatch($invitation->email, $user->email)) {
-                throw new HttpException(403, 'Esta invitación fue emitida para otro correo.');
+            $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+
+            if ($lockedUser === null || $lockedUser->email_verified_at === null) {
+                throw new HttpException(403, 'Verifica tu correo antes de aceptar esta invitación.');
             }
 
             $customer = Customer::query()
-                ->whereKey($invitation->customer_id)
+                ->where('barbershop_id', $barbershop->id)
+                ->whereKey($snapshot->customer_id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            $invitation = $this->activeQuery($token)->lockForUpdate()->first();
 
-            if ($customer->user_id !== null) {
-                throw new HttpException(409, 'Esta ficha de cliente ya está vinculada a una cuenta.');
+            if ($invitation === null || $invitation->barbershop_id !== $barbershop->id || $invitation->customer_id !== $customer->id) {
+                throw new HttpException(410, 'La invitación venció o ya fue utilizada.');
             }
 
-            $customer->user_id = $user->id;
-            $customer->save();
+            if (! $this->emailsMatch($invitation->email, $lockedUser->email)) {
+                throw new HttpException(403, 'Esta invitación fue emitida para otro correo.');
+            }
+
+            if ($customer->user_id !== null && $customer->user_id !== $lockedUser->id) {
+                throw new HttpException(409, 'Esta ficha de cliente ya está vinculada a otra cuenta.');
+            }
+
+            $linkedCustomer = app(CustomerJoinService::class)->join(CustomerJoinIntent::issue($lockedUser, $barbershop));
+
+            if ($linkedCustomer->id !== $customer->id) {
+                throw new HttpException(409, 'Ya existe un perfil de cliente vinculado en esta barbería.');
+            }
 
             $invitation->forceFill([
                 'consumed_at' => now(),
-                'accepted_by' => $user->id,
+                'accepted_by' => $lockedUser->id,
             ])->save();
+            $invitation->setRelation('customer', $customer);
 
             return $invitation;
-        });
-    }
-
-    /**
-     * @param  array{name: string, phone: ?string, password: string}  $data
-     * @return array{invitation: CustomerInvitation, user: User}
-     */
-    public function createAccountAndAccept(string $token, array $data): array
-    {
-        try {
-            return DB::transaction(function () use ($token, $data): array {
-                $invitation = $this->activeQuery($token)->lockForUpdate()->first();
-
-                if ($invitation === null) {
-                    throw new HttpException(410, 'La invitación venció o ya fue utilizada.');
-                }
-
-                $customer = Customer::query()
-                    ->whereKey($invitation->customer_id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                if ($customer->user_id !== null) {
-                    throw new HttpException(409, 'Esta ficha de cliente ya está vinculada a una cuenta.');
-                }
-
-                if (User::query()->whereRaw('LOWER(email) = ?', [Str::lower($invitation->email)])->exists()) {
-                    throw $this->existingAccountException();
-                }
-
-                $user = User::query()->create([
-                    'name' => $data['name'],
-                    'email' => Str::lower($invitation->email),
-                    'password' => Hash::make($data['password']),
-                    'role' => 'client',
-                ]);
-
-                $customer->forceFill([
-                    'user_id' => $user->id,
-                    'name' => $data['name'],
-                    'phone' => array_key_exists('phone', $data) ? $data['phone'] : $customer->phone,
-                    'email' => Str::lower($invitation->email),
-                ])->save();
-
-                $invitation->forceFill([
-                    'consumed_at' => now(),
-                    'accepted_by' => $user->id,
-                ])->save();
-                $invitation->setRelation('customer', $customer);
-
-                return ['invitation' => $invitation, 'user' => $user];
-            });
-        } catch (QueryException $exception) {
-            $invitationEmail = CustomerInvitation::query()
-                ->where('token_hash', hash('sha256', $token))
-                ->value('email');
-
-            if ($invitationEmail !== null && User::query()->whereRaw('LOWER(email) = ?', [Str::lower($invitationEmail)])->exists()) {
-                throw $this->existingAccountException();
-            }
-
-            throw $exception;
-        }
-    }
-
-    private function existingAccountException(): ValidationException
-    {
-        return ValidationException::withMessages([
-            'email' => 'Ya existe una cuenta con el correo de esta invitación. Inicia sesión para confirmar la vinculación.',
-        ]);
+        }, attempts: 3);
     }
 
     private function activeQuery(string $token): Builder
@@ -210,6 +173,6 @@ final class CustomerInvitationService
 
     private function emailsMatch(string $expectedEmail, string $actualEmail): bool
     {
-        return hash_equals(Str::lower($expectedEmail), Str::lower($actualEmail));
+        return hash_equals(CustomerEmail::normalize($expectedEmail), CustomerEmail::normalize($actualEmail));
     }
 }

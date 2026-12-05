@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Notifications\CustomerHistoryInvitation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -140,18 +139,17 @@ class CustomerInvitationTest extends TestCase
         $token = basename($invitationUrl);
         $user = User::factory()->create(['email' => 'client@example.com', 'password' => 'customer-password']);
 
-        $this->actingAsGuest()->get($invitationUrl)->assertRedirect(route('login'));
-        $this->post(route('login', absolute: false), [
-            'email' => $user->email,
-            'password' => 'customer-password',
-        ])->assertRedirect($invitationUrl);
+        $loginResponse = $this->actingAsGuest()->get($invitationUrl)->assertRedirect();
+        $this->assertSame(route('customer.auth.login', $barbershop, false), parse_url($loginResponse->headers->get('Location'), PHP_URL_PATH));
+        parse_str((string) parse_url($loginResponse->headers->get('Location'), PHP_URL_QUERY), $query);
+        $this->assertMatchesRegularExpression('/\\A[A-Za-z0-9]{64}\\z/', $query['context'] ?? '');
 
-        $this->get($invitationUrl)->assertOk()->assertSee('Confirmar vinculación');
+        $this->actingAs($user)->get($invitationUrl)->assertOk()->assertSee('Confirmar vinculación');
         $this->assertNull($customer->fresh()->user_id);
         $this->assertNull(CustomerInvitation::query()->firstOrFail()->consumed_at);
 
-        $this->post($invitationUrl.'/accept')
-            ->assertRedirect('/')
+        $this->actingAs($user)->post($invitationUrl.'/accept')
+            ->assertRedirect(route('customer.profile.show', $barbershop))
             ->assertSessionHas('status', 'Tu cuenta quedó vinculada con el historial de '.$customer->name.'.');
 
         $this->assertSame($user->id, $customer->fresh()->user_id);
@@ -162,7 +160,26 @@ class CustomerInvitationTest extends TestCase
         $this->assertSame(64, strlen($token));
     }
 
-    public function test_guest_can_open_a_prefilled_invitation_form_without_writing_data(): void
+    public function test_guest_invitation_uses_contextual_registration_without_creating_or_linking_an_account(): void
+    {
+        [$barbershop, $owner] = $this->ownerContext();
+        $customer = Customer::factory()->for($barbershop)->create(['email' => 'newclient@example.com']);
+        $invitationUrl = $this->issueInvitation($owner, $barbershop, $customer);
+        $before = $customer->fresh()->getAttributes();
+
+        $response = $this->actingAsGuest()->get($invitationUrl);
+
+        $response->assertRedirect();
+        $this->assertSame(route('customer.auth.register', $barbershop, false), parse_url($response->headers->get('Location'), PHP_URL_PATH));
+        parse_str((string) parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+        $this->assertMatchesRegularExpression('/\\A[A-Za-z0-9]{64}\\z/', $query['context'] ?? '');
+        $this->assertGuest();
+        $this->assertSame(0, User::query()->where('email', 'newclient@example.com')->count());
+        $this->assertSame($before, $customer->fresh()->getAttributes());
+        $this->assertNull(CustomerInvitation::query()->firstOrFail()->consumed_at);
+    }
+
+    public function test_guest_cannot_create_an_account_directly_from_an_invitation_link(): void
     {
         [$barbershop, $owner] = $this->ownerContext();
         $customer = Customer::factory()->for($barbershop)->create([
@@ -175,21 +192,15 @@ class CustomerInvitationTest extends TestCase
         $invitationBefore = CustomerInvitation::query()->firstOrFail()->getAttributes();
         $usersBefore = User::query()->count();
 
-        $this->actingAsGuest()->get($invitationUrl)
-            ->assertOk()
-            ->assertSee('value="Cliente Original"', false)
-            ->assertSee('value="555-0142"', false)
-            ->assertSee('newclient@example.com')
-            ->assertDontSee('name="email"', false)
-            ->assertSee('Crear cuenta y vincular');
-
+        $response = $this->actingAsGuest()->get($invitationUrl)->assertRedirect();
+        $this->assertSame(route('customer.auth.register', $barbershop, false), parse_url($response->headers->get('Location'), PHP_URL_PATH));
         $this->assertGuest();
         $this->assertSame($usersBefore, User::query()->count());
         $this->assertSame($customerBefore, $customer->fresh()->getAttributes());
         $this->assertSame($invitationBefore, CustomerInvitation::query()->firstOrFail()->getAttributes());
     }
 
-    public function test_guest_can_create_and_link_account_with_edited_customer_details_and_fixed_invitation_identity(): void
+    public function test_invitation_registration_endpoint_never_creates_accounts_or_mutates_customer_history(): void
     {
         [$barbershop, $owner] = $this->ownerContext();
         $customer = Customer::factory()->for($barbershop)->create([
@@ -199,12 +210,12 @@ class CustomerInvitationTest extends TestCase
         ]);
         $appointment = $this->appointmentFor($barbershop, $customer);
         $invitationUrl = $this->issueInvitation($owner, $barbershop, $customer);
-        $this->actingAsGuest();
-        $sessionIdBefore = $this->app['session']->getId();
-        $token = basename($invitationUrl);
+        $customerBefore = $customer->fresh()->getAttributes();
+        $invitationBefore = CustomerInvitation::query()->firstOrFail()->getAttributes();
+        $usersBefore = User::query()->count();
 
-        $this->post($invitationUrl.'/register', [
-            'name' => 'Nombre actualizado',
+        $this->actingAsGuest()->post($invitationUrl.'/register', [
+            'name' => 'Attacker',
             'phone' => '555-0199',
             'email' => 'attacker@example.com',
             'role' => 'owner',
@@ -212,41 +223,16 @@ class CustomerInvitationTest extends TestCase
             'email_verified_at' => now()->toDateTimeString(),
             'password' => 'CustomerPassword123!',
             'password_confirmation' => 'CustomerPassword123!',
-        ])->assertRedirect('/')->assertSessionHas('status');
+        ])->assertRedirect();
 
-        $user = User::query()->where('email', 'old@example.com')->firstOrFail();
-        $customer->refresh();
-        $invitation = CustomerInvitation::query()->firstOrFail();
-        $this->assertAuthenticatedAs($user);
-        $this->assertNotSame($sessionIdBefore, $this->app['session']->getId());
-        $this->assertSame('client', $user->role);
-        $this->assertTrue(Hash::check('CustomerPassword123!', $user->password));
-        $this->assertFalse($user->is_platform_admin);
-        $this->assertNull($user->email_verified_at);
-        $this->assertSame('Nombre actualizado', $user->name);
-        $this->assertSame('Nombre actualizado', $customer->name);
-        $this->assertSame('555-0199', $customer->phone);
-        $this->assertSame('old@example.com', $customer->email);
-        $this->assertSame($user->id, $customer->user_id);
-        $this->assertSame(now()->toDateTimeString(), $invitation->consumed_at->toDateTimeString());
-        $this->assertSame($user->id, $invitation->accepted_by);
-        $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'customer_id' => $customer->id]);
-        $this->assertSame(64, strlen($token));
-
-        $this->post('/logout')->assertRedirect('/');
         $this->assertGuest();
-
-        $this->post($invitationUrl.'/register', [
-            'name' => 'Otra cuenta',
-            'phone' => '555-0000',
-            'password' => 'CustomerPassword123!',
-            'password_confirmation' => 'CustomerPassword123!',
-        ])->assertGone();
-        $this->assertSame('Nombre actualizado', $customer->fresh()->name);
-        $this->assertSame(1, User::query()->where('email', 'old@example.com')->count());
+        $this->assertSame($usersBefore, User::query()->count());
+        $this->assertSame($customerBefore, $customer->fresh()->getAttributes());
+        $this->assertSame($invitationBefore, CustomerInvitation::query()->firstOrFail()->getAttributes());
+        $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'customer_id' => $customer->id]);
     }
 
-    public function test_authenticated_different_user_cannot_create_invited_account_or_be_switched(): void
+    public function test_authenticated_wrong_account_gets_a_safe_switch_instead_of_invitation_access(): void
     {
         [$barbershop, $owner] = $this->ownerContext();
         $customer = Customer::factory()->for($barbershop)->create([
@@ -257,42 +243,26 @@ class CustomerInvitationTest extends TestCase
         $invitationUrl = $this->issueInvitation($owner, $barbershop, $customer);
         $otherUser = User::factory()->create(['email' => 'other@example.com']);
         $usersBefore = User::query()->count();
-        $this->actingAs($otherUser);
-        $invitation = CustomerInvitation::query()->firstOrFail();
+        $customerBefore = $customer->fresh()->getAttributes();
+        $invitationBefore = CustomerInvitation::query()->firstOrFail()->getAttributes();
 
-        $response = $this->post($invitationUrl.'/register', [
+        $this->actingAs($otherUser)->get($invitationUrl)
+            ->assertOk()
+            ->assertSee('Cambia de cuenta')
+            ->assertDontSee('Cliente objetivo');
+        $this->post($invitationUrl.'/register', [
             'name' => 'Cuenta no autorizada',
-            'phone' => '555-0999',
             'password' => 'customer-password',
             'password_confirmation' => 'customer-password',
-        ]);
-        $customer->refresh();
-        $invitation->refresh();
+        ])->assertRedirect($invitationUrl);
 
-        $this->assertSame([
-            'status' => 403,
-            'authenticated_user_id' => $otherUser->id,
-            'user_count' => $usersBefore,
-            'customer_user_id' => null,
-            'customer_name' => 'Cliente objetivo',
-            'customer_phone' => '555-0111',
-            'customer_email' => 'target@example.com',
-            'invitation_consumed_at' => null,
-            'invitation_accepted_by' => null,
-        ], [
-            'status' => $response->getStatusCode(),
-            'authenticated_user_id' => auth()->id(),
-            'user_count' => User::query()->count(),
-            'customer_user_id' => $customer->user_id,
-            'customer_name' => $customer->name,
-            'customer_phone' => $customer->phone,
-            'customer_email' => $customer->email,
-            'invitation_consumed_at' => $invitation->consumed_at,
-            'invitation_accepted_by' => $invitation->accepted_by,
-        ]);
+        $this->assertAuthenticatedAs($otherUser);
+        $this->assertSame($usersBefore, User::query()->count());
+        $this->assertSame($customerBefore, $customer->fresh()->getAttributes());
+        $this->assertSame($invitationBefore, CustomerInvitation::query()->firstOrFail()->getAttributes());
     }
 
-    public function test_invitation_onboarding_clears_phone_when_the_submitted_value_is_blank(): void
+    public function test_legacy_invitation_registration_cannot_clear_historical_customer_phone(): void
     {
         [$barbershop, $owner] = $this->ownerContext();
         $customer = Customer::factory()->for($barbershop)->create([
@@ -300,18 +270,20 @@ class CustomerInvitationTest extends TestCase
             'email' => 'clear-phone@example.com',
         ]);
         $invitationUrl = $this->issueInvitation($owner, $barbershop, $customer);
+        $customerBefore = $customer->fresh()->getAttributes();
 
         $this->actingAsGuest()->post($invitationUrl.'/register', [
             'name' => $customer->name,
             'phone' => '',
             'password' => 'CustomerPassword123!',
             'password_confirmation' => 'CustomerPassword123!',
-        ])->assertRedirect('/');
+        ])->assertRedirect();
 
-        $this->assertNull($customer->fresh()->phone);
+        $this->assertSame($customerBefore, $customer->fresh()->getAttributes());
+        $this->assertSame(0, User::query()->where('email', 'clear-phone@example.com')->count());
     }
 
-    public function test_invalid_invitation_onboarding_can_be_corrected_without_consuming_or_writing(): void
+    public function test_legacy_invitation_registration_ignores_untrusted_identity_and_preserves_invitation(): void
     {
         [$barbershop, $owner] = $this->ownerContext();
         $customer = Customer::factory()->for($barbershop)->create(['email' => 'target@example.com']);
@@ -319,36 +291,31 @@ class CustomerInvitationTest extends TestCase
         $customerBefore = $customer->fresh()->getAttributes();
         $invitationBefore = CustomerInvitation::query()->firstOrFail()->getAttributes();
         $usersBefore = User::query()->count();
-        $this->actingAsGuest();
 
-        $this->post($invitationUrl.'/register', [
-            'name' => 'Editar nombre',
-            'phone' => '555-0200',
-            'password' => 'CustomerPassword123!',
-            'password_confirmation' => 'different-password',
-        ])->assertSessionHasErrors('password');
-        $this->assertSame($usersBefore, User::query()->count());
-        $this->assertSame($customerBefore, $customer->fresh()->getAttributes());
-        $this->assertSame($invitationBefore, CustomerInvitation::query()->firstOrFail()->getAttributes());
-
-        $this->post($invitationUrl.'/register', [
-            'name' => 'Editar nombre',
-            'phone' => '555-0200',
-            'password' => 'short',
-            'password_confirmation' => 'short',
-        ])->assertSessionHasErrors('password');
-        $this->assertSame($usersBefore, User::query()->count());
-        $this->assertSame($customerBefore, $customer->fresh()->getAttributes());
-        $this->assertSame($invitationBefore, CustomerInvitation::query()->firstOrFail()->getAttributes());
-
-        $this->post($invitationUrl.'/register', [
-            'name' => 'Nombre corregido',
+        $this->actingAsGuest()->post($invitationUrl.'/register', [
+            'name' => 'No escribir',
+            'email' => 'attacker@example.com',
             'phone' => '555-0200',
             'password' => 'CustomerPassword123!',
             'password_confirmation' => 'CustomerPassword123!',
-        ])->assertRedirect('/');
-        $this->assertSame('Nombre corregido', $customer->fresh()->name);
-        $this->assertSame(1, User::query()->where('email', 'target@example.com')->count());
+        ])->assertRedirect();
+
+        $this->assertSame($usersBefore, User::query()->count());
+        $this->assertSame($customerBefore, $customer->fresh()->getAttributes());
+        $this->assertSame($invitationBefore, CustomerInvitation::query()->firstOrFail()->getAttributes());
+    }
+
+    public function test_unverified_account_cannot_accept_or_consume_invitation(): void
+    {
+        [$barbershop, $owner] = $this->ownerContext();
+        $customer = Customer::factory()->for($barbershop)->create(['email' => 'target@example.com']);
+        $invitationUrl = $this->issueInvitation($owner, $barbershop, $customer);
+        $unverifiedUser = User::factory()->unverified()->create(['email' => 'target@example.com']);
+
+        $this->actingAs($unverifiedUser)->post($invitationUrl.'/accept')->assertForbidden();
+
+        $this->assertNull($customer->fresh()->user_id);
+        $this->assertNull(CustomerInvitation::query()->firstOrFail()->consumed_at);
     }
 
     public function test_wrong_logged_in_email_cannot_accept_or_consume_invitation(): void
@@ -359,11 +326,33 @@ class CustomerInvitationTest extends TestCase
         $otherUser = User::factory()->create(['email' => 'other@example.com']);
         $originalAttributes = $customer->fresh()->getAttributes();
 
-        $this->actingAs($otherUser)->get($invitationUrl)->assertForbidden();
+        $this->actingAs($otherUser)->get($invitationUrl)
+            ->assertOk()
+            ->assertSee('Cambia de cuenta')
+            ->assertDontSee('Cliente objetivo');
         $this->actingAs($otherUser)->post($invitationUrl.'/accept')->assertForbidden();
 
         $this->assertSame($originalAttributes, $customer->fresh()->getAttributes());
         $this->assertNull(CustomerInvitation::query()->firstOrFail()->consumed_at);
+    }
+
+    public function test_invitation_target_ambiguity_fails_closed_without_linking_either_customer(): void
+    {
+        [$barbershop, $owner] = $this->ownerContext();
+        $target = Customer::factory()->for($barbershop)->create(['email' => 'ambiguous-invite@example.com']);
+        $other = Customer::factory()->for($barbershop)->create(['email' => 'AMBIGUOUS-INVITE@example.com']);
+        $invitationUrl = $this->issueInvitation($owner, $barbershop, $target);
+        $user = User::factory()->create(['email' => 'ambiguous-invite@example.com']);
+        $targetBefore = $target->fresh()->getAttributes();
+        $otherBefore = $other->fresh()->getAttributes();
+
+        $this->actingAs($user)->from($invitationUrl)->post($invitationUrl.'/accept')
+            ->assertRedirect($invitationUrl)
+            ->assertSessionHasErrors('invitation');
+
+        $this->assertSame($targetBefore, $target->fresh()->getAttributes());
+        $this->assertSame($otherBefore, $other->fresh()->getAttributes());
+        $this->assertNull(CustomerInvitation::query()->sole()->consumed_at);
     }
 
     public function test_expired_invitation_cannot_be_viewed_or_accepted_and_does_not_change_customer(): void
@@ -407,18 +396,19 @@ class CustomerInvitationTest extends TestCase
         $customer = Customer::factory()->for($barbershop)->create(['email' => 'target@example.com']);
         $appointment = $this->appointmentFor($barbershop, $customer);
         $invitationUrl = $this->issueInvitation($owner, $barbershop, $customer);
-        $this->actingAsGuest()->get($invitationUrl)->assertOk();
+        $this->actingAsGuest()->get($invitationUrl)->assertRedirect();
         $existingUser = User::factory()->create(['email' => 'target@example.com', 'password' => 'existing-password']);
         $passwordHash = $existingUser->getAuthPassword();
         $customerBefore = $customer->fresh()->getAttributes();
         $invitationBefore = CustomerInvitation::query()->firstOrFail()->getAttributes();
 
-        $this->post($invitationUrl.'/register', [
+        $loginResponse = $this->post($invitationUrl.'/register', [
             'name' => 'No reemplazar',
             'phone' => '555-0300',
             'password' => 'CustomerPassword123!',
             'password_confirmation' => 'CustomerPassword123!',
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect();
+        $this->assertSame(route('customer.auth.login', $barbershop, false), parse_url($loginResponse->headers->get('Location'), PHP_URL_PATH));
 
         $this->assertGuest();
         $this->assertSame($passwordHash, $existingUser->fresh()->getAuthPassword());
@@ -427,15 +417,11 @@ class CustomerInvitationTest extends TestCase
         $this->assertSame($invitationBefore, CustomerInvitation::query()->firstOrFail()->getAttributes());
         $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'customer_id' => $customer->id]);
 
-        $this->post(route('login', absolute: false), [
-            'email' => 'target@example.com',
-            'password' => 'existing-password',
-        ])->assertRedirect($invitationUrl);
-        $this->get($invitationUrl)->assertOk()->assertSee('Confirmar vinculación');
+        $this->actingAs($existingUser)->get($invitationUrl)->assertOk()->assertSee('Confirmar vinculación');
         $this->assertNull($customer->fresh()->user_id);
         $this->assertNull(CustomerInvitation::query()->firstOrFail()->consumed_at);
 
-        $this->post($invitationUrl.'/accept')->assertRedirect('/');
+        $this->actingAs($existingUser)->post($invitationUrl.'/accept')->assertRedirect(route('customer.profile.show', $barbershop));
         $this->assertSame($existingUser->id, $customer->fresh()->user_id);
         $this->assertSame($passwordHash, $existingUser->fresh()->getAuthPassword());
     }
@@ -459,7 +445,7 @@ class CustomerInvitationTest extends TestCase
             ->assertOk()
             ->assertSee('Confirmar vinculación');
         $this->assertNull($secondCustomer->fresh()->user_id);
-        $this->actingAs($existingUser)->post($invitationUrl.'/accept')->assertRedirect('/');
+        $this->actingAs($existingUser)->post($invitationUrl.'/accept')->assertRedirect(route('customer.profile.show', $secondBarbershop));
 
         $this->assertSame($existingUser->id, $firstCustomer->fresh()->user_id);
         $this->assertSame($existingUser->id, $secondCustomer->fresh()->user_id);

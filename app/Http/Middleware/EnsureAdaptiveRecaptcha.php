@@ -84,9 +84,9 @@ final class EnsureAdaptiveRecaptcha
     private function flow(Request $request): ?string
     {
         return match (true) {
-            $request->routeIs('login', 'login.store') => 'login',
-            $request->routeIs('register', 'register.store') => 'register',
-            $request->routeIs('password.request', 'password.email') => 'forgot-password',
+            $request->routeIs('login', 'login.store', 'customer.auth.login', 'customer.auth.login.store') => 'login',
+            $request->routeIs('register', 'register.store', 'customer.auth.register', 'customer.auth.register.store') => 'register',
+            $request->routeIs('password.request', 'password.email', 'customer.auth.password.request', 'customer.auth.password.email') => 'forgot-password',
             default => null,
         };
     }

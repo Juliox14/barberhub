@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Barbershop;
 use App\Models\User;
 use App\Support\AdaptiveChallengeTracker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,6 +22,9 @@ class RecaptchaVerificationTest extends TestCase
     private const CAPTCHA_TOKEN = 'one-time-google-token';
 
     private const TWO_FACTOR_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+
+    /** @var array<string, array{uri: string, context: string}> */
+    private array $customerEntries = [];
 
     public function test_successful_challenge_survives_canceling_two_factor_login_for_five_minutes(): void
     {
@@ -123,7 +127,8 @@ class RecaptchaVerificationTest extends TestCase
         foreach (range(1, 3) as $attempt) {
             $this->post('/forgot-password', [])->assertSessionHasErrors('email');
         }
-        $this->get('/forgot-password')->assertSee('data-recaptcha-modal', false)
+        $forgotPasswordEntry = $this->customerEntry('password_reset');
+        $this->get($forgotPasswordEntry['uri'].'?context='.$forgotPasswordEntry['context'])->assertSee('data-recaptcha-modal', false)
             ->assertSee('google.com/recaptcha/api.js');
         $this->post('/forgot-password', ['g-recaptcha-response' => self::CAPTCHA_TOKEN])
             ->assertSessionHasErrors('email');
@@ -253,6 +258,13 @@ class RecaptchaVerificationTest extends TestCase
 
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
+        if (strtoupper((string) $method) === 'POST' && in_array($uri, ['/register', '/forgot-password'], true)) {
+            $operation = $uri === '/register' ? 'registration' : 'password_reset';
+            $entry = $this->customerEntry($operation);
+            $parameters['_context'] = $entry['context'];
+            $uri = $entry['uri'];
+        }
+
         $response = parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
         $cookie = $response->getCookie(config('session.cookie'));
         if ($cookie !== null) {
@@ -260,6 +272,26 @@ class RecaptchaVerificationTest extends TestCase
         }
 
         return $response;
+    }
+
+    /** @return array{uri: string, context: string} */
+    private function customerEntry(string $operation): array
+    {
+        if (! isset($this->customerEntries[$operation])) {
+            $barbershop = Barbershop::factory()->create();
+            $routeName = match ($operation) {
+                'registration' => 'customer.auth.register',
+                'password_reset' => 'customer.auth.password.request',
+                default => throw new \InvalidArgumentException('Unsupported customer auth operation.'),
+            };
+            $uri = route($routeName, $barbershop, false);
+            $response = $this->get($uri)->assertOk();
+            $matches = [];
+            $this->assertSame(1, preg_match('/name="_context" value="([A-Za-z0-9]{64})"/', $response->getContent(), $matches));
+            $this->customerEntries[$operation] = ['uri' => $uri, 'context' => $matches[1]];
+        }
+
+        return $this->customerEntries[$operation];
     }
 
     private function issueLoginProof(): void

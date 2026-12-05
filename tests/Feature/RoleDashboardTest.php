@@ -29,13 +29,17 @@ class RoleDashboardTest extends TestCase
             ->assertRedirect(route('tenant.dashboard', $barbershop, false));
     }
 
-    public function test_legacy_role_only_user_without_membership_is_forbidden_from_dashboard(): void
+    public function test_legacy_role_only_user_without_membership_gets_safe_customer_fallback_not_staff_access(): void
     {
         $user = User::factory()->create(['role' => 'admin']);
+        $barbershop = Barbershop::factory()->create();
 
         $this->actingAs($user)
             ->get('/dashboard')
-            ->assertForbidden();
+            ->assertRedirect(route('customer.access.show', absolute: false));
+
+        $this->get(route('tenant.dashboard', $barbershop, false))->assertForbidden();
+        $this->assertDatabaseCount('memberships', 0);
     }
 
     public function test_barber_receives_only_personal_appointments_and_no_business_metrics(): void

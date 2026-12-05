@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\AccountLoginGuard;
+use App\Support\CustomerAuthContext;
 use App\Support\CustomerInvitationService;
 use App\Support\SecurityAuditLogger;
 use App\Support\SingleDeviceSession;
@@ -23,7 +24,12 @@ final class TwoFactorChallengeController extends Controller
     {
         $login->pendingUser($request);
 
-        return response()->view('auth.two-factor-challenge')->header('Cache-Control', 'no-store, private');
+        $contextToken = $login->contextToken($request);
+
+        return response()->view($contextToken === null ? 'auth.two-factor-challenge' : 'customer-auth.two-factor-challenge', [
+            'contextToken' => $contextToken,
+            'barbershop' => $contextToken === null ? null : app(CustomerAuthContext::class)->barbershopForToken($contextToken),
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function store(Request $request, TwoFactorLogin $login, TwoFactorAuthentication $factor): Response
@@ -56,9 +62,12 @@ final class TwoFactorChallengeController extends Controller
             }
             RateLimiter::clear($key);
             app(SecurityAuditLogger::class)->record('two_factor.verified', $user, $user, request: $request);
-            $pending = $request->session()->get(TwoFactorLogin::PENDING_KEY);
+            $pending = $login->pendingFor($request);
             $user->refresh();
             $login->markVerified($request, $user);
+            if (is_string($pending['context_token'] ?? null)) {
+                $request->merge(['_context' => $pending['context_token']]);
+            }
             if ($pending['authenticated']) {
                 $destination = TenantDashboard::destinationFor($user);
 
@@ -75,9 +84,25 @@ final class TwoFactorChallengeController extends Controller
         });
     }
 
-    public function cancel(Request $request): RedirectResponse
+    public function cancel(Request $request, TwoFactorLogin $login): RedirectResponse
     {
-        $request->session()->forget([TwoFactorLogin::PENDING_KEY, SingleDeviceSession::PENDING_KEY]);
+        $login->pendingUser($request);
+        $contextToken = $login->contextToken($request);
+        $login->forgetPending($request);
+        $transfer = $request->session()->get(SingleDeviceSession::PENDING_KEY);
+        if (! is_array($transfer)
+            || ($transfer['context_token'] ?? null) === $contextToken) {
+            $request->session()->forget(SingleDeviceSession::PENDING_KEY);
+        }
+        if ($contextToken !== null) {
+            try {
+                $barbershop = app(CustomerAuthContext::class)->barbershopForToken($contextToken);
+
+                return redirect()->route('customer.auth.login', ['barbershop' => $barbershop]);
+            } catch (\Throwable) {
+                // Fall back to the global staff login when the contextual operation expired.
+            }
+        }
 
         return redirect()->route('login');
     }

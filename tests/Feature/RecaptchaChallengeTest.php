@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Barbershop;
 use App\Models\User;
+use App\Notifications\CustomerAccountEmailCode;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -24,6 +26,9 @@ class RecaptchaChallengeTest extends TestCase
 
     private const TOKEN = 'test-recaptcha-token';
 
+    /** @var array<string, array{uri: string, context: string}> */
+    private array $customerEntries = [];
+
     public function test_ordinary_public_forms_keep_their_existing_validation_without_loading_google(): void
     {
         Http::preventStrayRequests();
@@ -37,7 +42,7 @@ class RecaptchaChallengeTest extends TestCase
         }
 
         $this->post('/login', [])->assertSessionHasErrors(['email', 'password']);
-        $this->post('/register', [])->assertSessionHasErrors(['name', 'email', 'password']);
+        $this->postUnscopedRegistration()->assertForbidden();
         $this->post('/forgot-password', [])->assertSessionHasErrors('email');
         Http::assertNothingSent();
         $this->assertDatabaseCount('users', 0);
@@ -64,19 +69,22 @@ class RecaptchaChallengeTest extends TestCase
         $this->enableRecaptcha();
         Http::preventStrayRequests();
 
-        $flows = [
-            '/login' => ['password'],
-            '/register' => ['name', 'email', 'password'],
-            '/forgot-password' => ['email'],
-        ];
-
-        foreach ($flows as $url => $expectedErrors) {
-            foreach (range(1, 3) as $attempt) {
-                $payload = $url === '/login' ? ['email' => "identity{$attempt}@example.com"] : [];
-                $this->post($url, $payload)->assertSessionHasErrors($expectedErrors);
+        foreach ([
+            'login' => ['password'],
+            'registration' => ['name', 'email', 'password'],
+            'password_reset' => ['email'],
+        ] as $operation => $expectedErrors) {
+            $entry = $operation === 'login' ? ['uri' => '/login'] : $this->customerEntry($operation);
+            for ($attempt = 1; $attempt <= 3; $attempt++) {
+                $payload = $operation === 'login' ? ['email' => "identity{$attempt}@example.com"] : [];
+                if (isset($entry['context'])) {
+                    $payload['_context'] = $entry['context'];
+                }
+                $this->post($entry['uri'], $payload)->assertSessionHasErrors($expectedErrors);
             }
 
-            $this->from($url)->post($url, [])->assertSessionHasErrors('g-recaptcha-response');
+            $challengePayload = isset($entry['context']) ? ['_context' => $entry['context']] : [];
+            $this->from($entry['uri'])->post($entry['uri'], $challengePayload)->assertSessionHasErrors('g-recaptcha-response');
         }
 
         Http::assertNothingSent();
@@ -142,7 +150,8 @@ class RecaptchaChallengeTest extends TestCase
             $this->post('/register', [])->assertSessionHasErrors(['name', 'email', 'password']);
         }
 
-        $this->get('/register')->assertSee('g-recaptcha')->assertSee(self::SITE_KEY)
+        $registerEntry = $this->customerEntry('registration');
+        $this->get($registerEntry['uri'].'?context='.$registerEntry['context'])->assertSee('g-recaptcha')->assertSee(self::SITE_KEY)
             ->assertSee('data-theme="dark"', false)
             ->assertSee('data-size="compact"', false);
 
@@ -152,8 +161,8 @@ class RecaptchaChallengeTest extends TestCase
             'recaptcha.trusted_hostnames' => [],
         ]);
 
-        $this->get('/register')->assertSee('no está disponible')->assertDontSee(self::SECRET_KEY);
-        $this->from('/register')->post('/register', [])->assertSessionHasErrors('g-recaptcha-response');
+        $this->get($registerEntry['uri'].'?context='.$registerEntry['context'])->assertSee('no está disponible')->assertDontSee(self::SECRET_KEY);
+        $this->from($registerEntry['uri'])->post($registerEntry['uri'], [])->assertSessionHasErrors('g-recaptcha-response');
     }
 
     public function test_required_challenge_renders_as_an_accessible_out_of_flow_overlay(): void
@@ -185,6 +194,7 @@ class RecaptchaChallengeTest extends TestCase
     {
         $this->enableRecaptcha();
         $this->admitThreeRegistrationPosts();
+        Notification::fake();
         Http::preventStrayRequests();
         Http::fake([
             'https://www.google.com/recaptcha/api/siteverify' => Http::response([
@@ -201,9 +211,12 @@ class RecaptchaChallengeTest extends TestCase
             'g-recaptcha-response' => self::TOKEN,
         ]);
 
-        $response->assertForbidden();
-        $this->assertDatabaseHas('users', ['email' => 'new-client@example.com']);
-        $this->assertAuthenticated();
+        $response->assertRedirect();
+        $user = User::query()->where('email', 'new-client@example.com')->firstOrFail();
+        $this->assertGuest();
+        $this->assertNull($user->email_verified_at);
+        $this->assertDatabaseMissing('customers', ['user_id' => $user->id]);
+        Notification::assertSentTo($user, CustomerAccountEmailCode::class);
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://www.google.com/recaptcha/api/siteverify'
             && $request->method() === 'POST'
             && $request['secret'] === self::SECRET_KEY
@@ -234,7 +247,7 @@ class RecaptchaChallengeTest extends TestCase
             'email' => $user->email,
             'password' => 'StrongPassword123!',
             'g-recaptcha-response' => self::TOKEN,
-        ])->assertForbidden();
+        ])->assertRedirect(route('customer.access.show', absolute: false));
 
         $this->assertAuthenticatedAs($user);
         Http::assertSentCount(1);
@@ -491,6 +504,49 @@ class RecaptchaChallengeTest extends TestCase
         $this->from('/login')->post('/login', ['g-recaptcha-response' => str_repeat('x', 4097)])
             ->assertSessionHasErrors('g-recaptcha-response');
         Http::assertNothingSent();
+    }
+
+    public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
+    {
+        if (strtoupper((string) $method) === 'POST' && in_array($uri, ['/register', '/forgot-password'], true)) {
+            $operation = $uri === '/register' ? 'registration' : 'password_reset';
+            $entry = $this->customerEntry($operation);
+            if ($content !== null) {
+                $payload = json_decode($content, true);
+                $payload['_context'] = $entry['context'];
+                $content = json_encode($payload);
+            } else {
+                $parameters['_context'] = $entry['context'];
+            }
+            $uri = $entry['uri'];
+        }
+
+        return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+    }
+
+    /** @return array{uri: string, context: string} */
+    private function customerEntry(string $operation): array
+    {
+        if (! isset($this->customerEntries[$operation])) {
+            $barbershop = Barbershop::factory()->create();
+            $routeName = match ($operation) {
+                'registration' => 'customer.auth.register',
+                'password_reset' => 'customer.auth.password.request',
+                default => throw new \InvalidArgumentException('Unsupported customer auth operation.'),
+            };
+            $uri = route($routeName, $barbershop, false);
+            $response = $this->get($uri)->assertOk();
+            $matches = [];
+            $this->assertSame(1, preg_match('/name="_context" value="([A-Za-z0-9]{64})"/', $response->getContent(), $matches));
+            $this->customerEntries[$operation] = ['uri' => $uri, 'context' => $matches[1]];
+        }
+
+        return $this->customerEntries[$operation];
+    }
+
+    private function postUnscopedRegistration(): TestResponse
+    {
+        return parent::call('POST', '/register');
     }
 
     private function postJsonAsHtml(string $uri, array $payload): TestResponse

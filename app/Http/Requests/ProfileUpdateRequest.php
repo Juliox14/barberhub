@@ -41,7 +41,7 @@ class ProfileUpdateRequest extends FormRequest
                     $query->where($query->getModel()->getKeyName(), '!=', $this->user()->getAuthIdentifier());
 
                     if ($query->exists()) {
-                        $fail(trans('validation.unique', ['attribute' => $attribute]));
+                        $fail(trans('validation.unique', ['attribute' => trans('validation.attributes.'.$attribute)]));
                     }
                 },
             ],

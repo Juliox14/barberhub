@@ -3,21 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AccountEmail;
+use App\Support\CustomerAccountVerification;
+use App\Support\CustomerAuthContext;
 use App\Support\CustomerInvitationService;
-use App\Support\SingleDeviceSession;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class CustomerInvitationController extends Controller
 {
-    public function show(Request $request, string $token, CustomerInvitationService $invitations): View|RedirectResponse
+    public function show(Request $request, string $token, CustomerInvitationService $invitations, CustomerAuthContext $contexts): View|RedirectResponse
     {
         $invitation = $invitations->activeInvitation($token);
 
@@ -25,65 +23,75 @@ final class CustomerInvitationController extends Controller
             throw new HttpException(410, 'La invitación venció o ya fue utilizada.');
         }
 
-        if ($invitation->customer->user_id !== null) {
-            throw new HttpException(409, 'Esta ficha de cliente ya está vinculada a una cuenta.');
-        }
-
         $user = $request->user();
-
         if ($user instanceof User) {
-            abort_unless(hash_equals(mb_strtolower($invitation->email), mb_strtolower($user->email)), 403, 'Esta invitación fue emitida para otro correo.');
+            if (! hash_equals(AccountEmail::normalize($invitation->email), AccountEmail::normalize($user->email))) {
+                return view('customer-invitations.show', [
+                    'invitation' => $invitation,
+                    'token' => $token,
+                    'wrongAccount' => true,
+                ]);
+            }
+
+            if ($invitation->customer->user_id !== null && $invitation->customer->user_id !== $user->id) {
+                throw new HttpException(409, 'Esta ficha de cliente ya está vinculada a otra cuenta.');
+            }
+
+            if ($user->email_verified_at === null) {
+                $contextToken = $contexts->issue($invitation->barbershop, CustomerAuthContext::LOGIN);
+                $contexts->bindUser($contextToken, $invitation->barbershop, $user);
+                $contexts->attachInvitationIntent($contextToken, $token);
+                app(CustomerAccountVerification::class)->issue($request, $invitation->barbershop, $user, $contextToken);
+
+                return redirect()->route('customer.auth.verification.notice', [
+                    'barbershop' => $invitation->barbershop,
+                    'context' => $contextToken,
+                ])->with('status', 'Verifica tu correo para continuar con la invitación.');
+            }
 
             return view('customer-invitations.show', [
                 'invitation' => $invitation,
                 'token' => $token,
-                'existingAccount' => true,
+                'wrongAccount' => false,
             ]);
         }
 
-        if (User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($invitation->email)])->exists()) {
-            return redirect()->guest(route('login'));
+        if ($invitation->customer->user_id !== null) {
+            throw new HttpException(409, 'Esta ficha de cliente ya está vinculada a otra cuenta.');
         }
 
-        return view('customer-invitations.show', [
-            'invitation' => $invitation,
-            'token' => $token,
-            'existingAccount' => false,
-        ]);
+        $account = AccountEmail::whereMatches(User::query(), $invitation->email)->first();
+        $operation = $account === null ? CustomerAuthContext::REGISTRATION : CustomerAuthContext::LOGIN;
+        $contextToken = $contexts->issue($invitation->barbershop, $operation);
+        $contexts->attachInvitationIntent($contextToken, $token);
+
+        return redirect()->route(
+            $account === null ? 'customer.auth.register' : 'customer.auth.login',
+            ['barbershop' => $invitation->barbershop, 'context' => $contextToken],
+        );
     }
 
-    public function register(Request $request, string $token, CustomerInvitationService $invitations, SingleDeviceSession $sessions): RedirectResponse
+    public function register(Request $request, string $token, CustomerInvitationService $invitations, CustomerAuthContext $contexts): RedirectResponse
     {
-        abort_if($request->user() !== null, 403, 'Cierra sesión para completar una invitación.');
+        $invitation = $invitations->activeInvitation($token);
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255'],
-            'password' => ['required', 'confirmed', Rules\Password::defaults()],
-        ]);
-
-        try {
-            $result = $invitations->createAccountAndAccept($token, $validated);
-        } catch (ValidationException $exception) {
-            $request->session()->put('url.intended', route('customer-invitations.show', $token));
-
-            return redirect()->route('login')->withErrors($exception->errors());
+        if ($invitation === null) {
+            throw new HttpException(410, 'La invitación venció o ya fue utilizada.');
         }
 
-        event(new Registered($result['user']));
-        $ownerToken = Str::random(64);
-
-        if (! $sessions->claimAfterCredentials($result['user'], $ownerToken)) {
-            return redirect()->route('login')->withErrors([
-                'email' => 'Ya hay una sesión activa para esta cuenta. Inicia sesión para solicitar el cambio de dispositivo.',
-            ]);
+        if ($request->user() instanceof User) {
+            return redirect()->route('customer-invitations.show', ['token' => $token]);
         }
 
-        $request->session()->put(SingleDeviceSession::OWNER_TOKEN_KEY, $ownerToken);
-        Auth::login($result['user']);
+        $account = AccountEmail::whereMatches(User::query(), $invitation->email)->first();
+        $operation = $account === null ? CustomerAuthContext::REGISTRATION : CustomerAuthContext::LOGIN;
+        $contextToken = $contexts->issue($invitation->barbershop, $operation);
+        $contexts->attachInvitationIntent($contextToken, $token);
 
-        return redirect('/')
-            ->with('status', 'Tu cuenta quedó vinculada con el historial de '.$result['invitation']->customer->name.'.');
+        return redirect()->route(
+            $account === null ? 'customer.auth.register' : 'customer.auth.login',
+            ['barbershop' => $invitation->barbershop, 'context' => $contextToken],
+        );
     }
 
     public function accept(Request $request, string $token, CustomerInvitationService $invitations): RedirectResponse
@@ -91,9 +99,15 @@ final class CustomerInvitationController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
-        $invitation = $invitations->accept($token, $user);
+        try {
+            $invitation = $invitations->accept($token, $user);
+        } catch (ValidationException) {
+            return back()->withErrors([
+                'invitation' => 'No pudimos confirmar la vinculación. Verifica tu identidad y vuelve a intentarlo.',
+            ]);
+        }
 
-        return redirect('/')
+        return redirect()->route('customer.profile.show', ['barbershop' => $invitation->barbershop])
             ->with('status', 'Tu cuenta quedó vinculada con el historial de '.$invitation->customer->name.'.');
     }
 }

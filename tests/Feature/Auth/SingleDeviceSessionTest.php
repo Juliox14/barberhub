@@ -6,6 +6,8 @@ use App\Models\Barbershop;
 use App\Models\Customer;
 use App\Models\Membership;
 use App\Models\User;
+use App\Notifications\CustomerAccountEmailCode;
+use App\Support\CustomerAuthContext;
 use App\Support\CustomerInvitationService;
 use App\Support\SingleDeviceSession;
 use Illuminate\Auth\Events\Registered;
@@ -13,13 +15,17 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class SingleDeviceSessionTest extends TestCase
 {
     use RefreshDatabase;
+
+    private const TWO_FACTOR_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
     protected function setUp(): void
     {
@@ -184,12 +190,8 @@ class SingleDeviceSessionTest extends TestCase
         $this->browser($oldSessionId)->get('/profile')->assertRedirect('/login');
     }
 
-    public function test_registration_does_not_authenticate_when_a_competing_claim_wins(): void
+    public function test_generic_registration_does_not_create_or_claim_a_user_session(): void
     {
-        $competingSessionId = null;
-        $competingOwnerToken = null;
-        $this->listenForCompetingSessionClaim($competingSessionId, $competingOwnerToken);
-
         $response = $this->freshBrowser()->post('/register', [
             'name' => 'Nueva Clienta',
             'email' => 'racing-client@example.com',
@@ -197,24 +199,17 @@ class SingleDeviceSessionTest extends TestCase
             'password_confirmation' => 'SecurePassword123!',
         ]);
 
-        $response->assertRedirect('/login');
-        $response->assertSessionHas('errors');
-        Auth::forgetGuards();
+        $response->assertForbidden();
         $this->assertGuest();
-        $this->browser($this->sessionIdFrom($response))->get('/profile')->assertRedirect('/login');
-        $competingUser = User::query()->where('email', 'racing-client@example.com')->firstOrFail();
-        $this->competingBrowser($competingSessionId, $competingUser, $competingOwnerToken)->assertOk();
+        $this->assertDatabaseMissing('users', ['email' => 'racing-client@example.com']);
     }
 
-    public function test_customer_invitation_registration_does_not_authenticate_when_a_competing_claim_wins(): void
+    public function test_invitation_registration_redirects_to_contextual_signup_without_creating_or_claiming_identity(): void
     {
         $barbershop = Barbershop::factory()->create();
         $issuer = User::factory()->create();
         $customer = Customer::factory()->for($barbershop)->create(['email' => 'invited-client@example.com']);
         $invitation = app(CustomerInvitationService::class)->issue($issuer, $barbershop, $customer, $customer->email);
-        $competingSessionId = null;
-        $competingOwnerToken = null;
-        $this->listenForCompetingSessionClaim($competingSessionId, $competingOwnerToken);
 
         $response = $this->freshBrowser()->post(route('customer-invitations.register', $invitation['token'], false), [
             'name' => 'Clienta Invitada',
@@ -222,13 +217,22 @@ class SingleDeviceSessionTest extends TestCase
             'password_confirmation' => 'SecurePassword123!',
         ]);
 
-        $response->assertRedirect('/login');
-        $response->assertSessionHas('errors');
-        Auth::forgetGuards();
+        $response->assertRedirect();
+        $location = $response->headers->get('Location');
+        $this->assertIsString($location);
+        $this->assertSame(route('customer.auth.register', ['barbershop' => $barbershop], false), parse_url($location, PHP_URL_PATH));
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+        $this->assertIsString($query['context'] ?? null);
+        $context = app(CustomerAuthContext::class)->requireToken(
+            $query['context'],
+            $barbershop,
+            [CustomerAuthContext::REGISTRATION],
+        );
+        $this->assertNull($context['user_id']);
+        $this->assertDatabaseMissing('users', ['email' => $customer->email]);
+        $this->assertNull($customer->fresh()->user_id);
+        $this->assertNull($invitation['invitation']->fresh()->consumed_at);
         $this->assertGuest();
-        $this->browser($this->sessionIdFrom($response))->get('/profile')->assertRedirect('/login');
-        $competingUser = User::query()->where('email', $customer->email)->firstOrFail();
-        $this->competingBrowser($competingSessionId, $competingUser, $competingOwnerToken)->assertOk();
     }
 
     public function test_same_browser_can_continue_using_its_authenticated_session(): void
@@ -251,17 +255,108 @@ class SingleDeviceSessionTest extends TestCase
         $this->assertTrue($user->fresh()->active_session_at->greaterThan($previousActivity));
     }
 
-    public function test_registration_establishes_a_session_that_can_access_protected_account_pages(): void
+    public function test_contextual_two_factor_challenge_retains_its_shop_context(): void
     {
-        $registration = $this->freshBrowser()->post('/register', [
+        $barbershop = Barbershop::factory()->create();
+        $user = User::factory()->create([
+            'email_verified_at' => now(),
+            'two_factor_secret' => self::TWO_FACTOR_SECRET,
+            'two_factor_confirmed_at' => now(),
+            'two_factor_last_used_step' => null,
+        ]);
+        Customer::factory()->for($barbershop)->for($user)->create();
+        $page = $this->freshBrowser()->get('/barbershops/'.$barbershop->slug.'/login')->assertOk();
+        $context = $this->contextTokenFrom($page);
+
+        $loginResponse = $this->browser($this->sessionIdFrom($page))->post('/barbershops/'.$barbershop->slug.'/login', [
+            '_context' => $context,
+            'email' => $user->email,
+            'password' => 'password',
+        ]);
+        $loginResponse->assertRedirect(route('two-factor.challenge', ['context' => $context]))
+            ->assertSessionHas(
+                'two_factor.pending_login.customer.'.hash_hmac('sha256', $context, (string) config('app.key')),
+                fn (array $pending): bool => $pending['context_token'] === $context
+                    && $pending['session_id'] === $this->sessionIdFrom($loginResponse),
+            );
+        $challenge = $this->browser($this->sessionIdFrom($loginResponse))
+            ->get('/two-factor/challenge?context='.$context)
+            ->assertOk()
+            ->assertSee('name="_context" value="'.$context.'"', false);
+
+        $this->browser($this->sessionIdFrom($challenge))->post('/two-factor/challenge', [
+            '_context' => $context,
+            'code' => app(Google2FA::class)->getCurrentOtp(self::TWO_FACTOR_SECRET),
+        ])->assertRedirect(route('customer.profile.show', $barbershop));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_contextual_session_transfer_requires_and_preserves_its_operation_context(): void
+    {
+        $barbershop = Barbershop::factory()->create();
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        Customer::factory()->for($barbershop)->for($user)->create();
+        $user->forceFill(['active_session_id' => 'previous-browser', 'active_session_at' => now()])->save();
+        $page = $this->freshBrowser()->get('/barbershops/'.$barbershop->slug.'/login')->assertOk();
+        $context = $this->contextTokenFrom($page);
+        $sessionId = $this->sessionIdFrom($page);
+        $conflict = $this->browser($sessionId)->post('/barbershops/'.$barbershop->slug.'/login', [
+            '_context' => $context,
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertOk()->assertSee('name="_context" value="'.$context.'"', false);
+
+        $transfer = $this->browser($this->sessionIdFrom($conflict))->post('/login/session-conflict/confirm', [
+            '_context' => $context,
+        ]);
+
+        $transfer->assertRedirect(route('customer.profile.show', $barbershop));
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_contextual_registration_verifies_email_before_claiming_a_session(): void
+    {
+        Notification::fake();
+        $barbershop = Barbershop::factory()->create();
+        $page = $this->get('/barbershops/'.$barbershop->slug.'/register')->assertOk();
+        $contextToken = $this->contextTokenFrom($page);
+
+        $this->post('/barbershops/'.$barbershop->slug.'/register', [
+            '_context' => $contextToken,
             'name' => 'Nueva Clienta',
             'email' => 'nueva-clienta@example.com',
             'password' => 'SecurePassword123!',
             'password_confirmation' => 'SecurePassword123!',
-        ]);
-        $registration->assertForbidden();
+        ])->assertRedirect();
+        $user = User::query()->where('email', 'nueva-clienta@example.com')->firstOrFail();
+        $this->assertNull($user->fresh()->email_verified_at);
+        $this->assertNull($user->fresh()->active_session_id);
 
-        $this->get('/profile')->assertOk();
+        Notification::assertSentTo($user, CustomerAccountEmailCode::class, function (CustomerAccountEmailCode $notification) use ($barbershop, $contextToken, $user): bool {
+            $this->post('/barbershops/'.$barbershop->slug.'/verify-email/confirm', [
+                '_context' => $contextToken,
+                'code' => $notification->code,
+            ])->assertRedirect(route('customer.join.show', $barbershop));
+
+            $this->assertAuthenticatedAs($user->fresh());
+            $this->assertNotNull($user->fresh()->email_verified_at);
+            $this->assertNotNull($user->fresh()->active_session_id);
+            $this->assertDatabaseMissing('customers', ['user_id' => $user->id]);
+
+            $joinPage = $this->get(route('customer.join.show', $barbershop))->assertOk();
+            $matches = [];
+            $this->assertSame(1, preg_match('/name="intent" value="([^"]+)"/', $joinPage->getContent(), $matches));
+            $this->post(route('customer.join.store', $barbershop), ['intent' => $matches[1]])
+                ->assertRedirect(route('customer.profile.show', $barbershop));
+
+            $this->assertDatabaseHas('customers', [
+                'barbershop_id' => $barbershop->id,
+                'user_id' => $user->id,
+            ]);
+
+            return true;
+        });
     }
 
     public function test_valid_remember_cookie_restores_the_current_owner_on_a_fresh_session(): void
@@ -398,6 +493,15 @@ class SingleDeviceSessionTest extends TestCase
     private function rememberCookieName(): string
     {
         return Auth::guard('web')->getRecallerName();
+    }
+
+    private function contextTokenFrom(TestResponse $response): string
+    {
+        $matches = [];
+        $matched = preg_match('/name="_context" value="([A-Za-z0-9]{64})"/', $response->getContent(), $matches);
+        $this->assertSame(1, $matched);
+
+        return $matches[1];
     }
 
     private function sessionIdFrom(TestResponse $response): string

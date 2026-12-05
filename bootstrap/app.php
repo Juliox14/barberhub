@@ -1,15 +1,21 @@
 <?php
 
+use App\Http\Middleware\EnsureCustomerEmailVerified;
 use App\Http\Middleware\EnsurePasswordCurrent;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureSingleDeviceSession;
 use App\Http\Middleware\EnsureTenantMembership;
 use App\Http\Middleware\EnsureTwoFactor;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Models\User;
+use App\Support\CustomerAuthContext;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+
+ResetPassword::createUrlUsing(static fn (User $user, string $token): string => app(CustomerAuthContext::class)->passwordResetUrl($user, $token));
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
             'tenant.member' => EnsureTenantMembership::class,
             'platform.admin' => EnsurePlatformAdmin::class,
+            'customer.verified' => EnsureCustomerEmailVerified::class,
         ]);
         $middleware->appendToGroup('web', EnsureSingleDeviceSession::class);
         $middleware->appendToGroup('web', EnsureTwoFactor::class);

@@ -75,6 +75,7 @@ final class TenantDashboard
         return $user->memberships()
             ->with('barbershop')
             ->where('memberships.status', Membership::STATUS_ACTIVE)
+            ->whereIn('memberships.role', [Membership::ROLE_OWNER, Membership::ROLE_ADMIN, Membership::ROLE_BARBER])
             ->join('barbershops', 'barbershops.id', '=', 'memberships.barbershop_id')
             ->orderBy('barbershops.name')
             ->select('memberships.*')
@@ -90,6 +91,7 @@ final class TenantDashboard
         return $user->memberships()
             ->where('barbershop_id', $barbershop->id)
             ->where('status', Membership::STATUS_ACTIVE)
+            ->whereIn('role', [Membership::ROLE_OWNER, Membership::ROLE_ADMIN, Membership::ROLE_BARBER])
             ->first();
     }
 
@@ -122,6 +124,7 @@ final class TenantDashboard
         return $user->memberships()
             ->where('barbershop_id', $barbershop->id)
             ->where('status', Membership::STATUS_ACTIVE)
+            ->whereIn('role', [Membership::ROLE_OWNER, Membership::ROLE_ADMIN, Membership::ROLE_BARBER])
             ->exists();
     }
 }

@@ -1,18 +1,7 @@
 <x-guest-layout>
-    <nav class="mb-8 grid grid-cols-2 rounded-xl border border-barvelio-border bg-barvelio-dark p-1" aria-label="Acceso a cuenta">
-
-        <a href="{{ route('login') }}"
-            aria-current="page"
-            class="rounded-lg border border-barvelio-gold/60 bg-barvelio-gold/10 px-3 py-2.5 text-center text-sm font-bold text-barvelio-gold-soft shadow-sm outline-none transition hover:bg-barvelio-gold/[0.15] focus-visible:ring-2 focus-visible:ring-barvelio-gold focus-visible:ring-offset-2 focus-visible:ring-offset-barvelio-dark">
-            Iniciar sesión
-        </a>
-
-        <a href="{{ route('register') }}"
-            class="rounded-lg px-3 py-2.5 text-center text-sm font-semibold text-barvelio-muted outline-none transition hover:text-barvelio-ivory focus-visible:ring-2 focus-visible:ring-barvelio-gold focus-visible:ring-offset-2 focus-visible:ring-offset-barvelio-dark">
-            Crear cuenta
-        </a>
-
-    </nav>
+    <p class="mb-8 rounded-xl border border-barvelio-border bg-barvelio-dark px-4 py-3 text-center text-sm text-barvelio-muted">
+        Para unirte como cliente, inicia desde la página de la barbería.
+    </p>
 
     @if (($sessionNotice ?? null) === 'revoked')
         <p role="status" class="mb-6 rounded-xl border border-barvelio-gold/40 bg-barvelio-gold/10 px-4 py-3 text-sm text-barvelio-gold-soft">
@@ -197,22 +186,31 @@
 
     </form>
 
-    <p class="mt-8 text-center text-sm text-barvelio-muted">
-
-        ¿No tienes una cuenta?
-
-        <a
-            href="{{ route('register') }}"
-            class="ml-1 font-semibold text-barvelio-gold-soft underline decoration-barvelio-gold/50 underline-offset-4 outline-none transition hover:text-barvelio-ivory focus-visible:ring-2 focus-visible:ring-barvelio-gold focus-visible:ring-offset-2 focus-visible:ring-offset-barvelio-surface">
-
-            Crear cuenta
-
-        </a>
-
+    <p class="mt-8 text-center text-sm leading-6 text-barvelio-muted">
+        El acceso de clientes se inicia desde la página de cada barbería.
     </p>
 
     @if (! empty($sessionConflict))
-        <x-session-conflict-modal />
+        @if (is_string($contextToken ?? null))
+            <section class="mt-6 rounded-xl border border-barvelio-gold/40 bg-barvelio-gold/10 p-5" aria-labelledby="context-session-conflict-title">
+                <h2 id="context-session-conflict-title" class="text-lg font-bold text-barvelio-ivory">Ya hay una sesión abierta</h2>
+                <p class="mt-2 text-sm leading-6 text-barvelio-muted">Tu cuenta está abierta en otro dispositivo. Confirma si quieres cambiarla a este dispositivo. La sesión anterior se cerrará.</p>
+                <div class="mt-5 flex flex-col gap-3 sm:flex-row">
+                    <form method="POST" action="{{ route('login.session-conflict.cancel') }}" class="flex-1">
+                        @csrf
+                        <input type="hidden" name="_context" value="{{ $contextToken }}">
+                        <button type="submit" class="w-full rounded-xl border border-barvelio-border px-4 py-3 text-sm font-semibold text-barvelio-muted outline-none transition hover:text-barvelio-ivory focus-visible:ring-2 focus-visible:ring-barvelio-gold">Cancelar</button>
+                    </form>
+                    <form method="POST" action="{{ route('login.session-conflict.confirm') }}" class="flex-1">
+                        @csrf
+                        <input type="hidden" name="_context" value="{{ $contextToken }}">
+                        <button type="submit" class="w-full rounded-xl bg-barvelio-gold px-4 py-3 text-sm font-bold text-barvelio-dark outline-none transition hover:bg-barvelio-gold-soft focus-visible:ring-2 focus-visible:ring-barvelio-gold">Cambiar a este dispositivo</button>
+                    </form>
+                </div>
+            </section>
+        @else
+            <x-session-conflict-modal />
+        @endif
     @endif
 
 </x-guest-layout>
